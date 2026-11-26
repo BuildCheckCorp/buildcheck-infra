@@ -45,7 +45,7 @@ Screenshots of the real application are in [`docs/screenshots/`](docs/screenshot
 | Backend, `pytest` | container + throwaway PostgreSQL | **198 passed** |
 | Backend lint, `ruff check` | container | clean |
 | Frontend, `vitest` | clean `node:22-alpine` container (`npm ci`) | **81 passed**; `tsc` strict + `vite build` clean |
-| Desktop, Node test runner | host | **6 passed** |
+| Desktop, Node test runner | host | **7 passed** |
 | End-to-end, Playwright | container against the stack started from a clean state | **14 passed** (7 tests × Chromium and Firefox) |
 
 The main e2e scenario: registration (consent is required) → CPU + mismatching
@@ -79,12 +79,14 @@ Docker Desktop, 12 logical CPUs), through nginx over HTTPS, with the demo catalo
 
 | Requirement | Limit | Chromium | Firefox |
 |---|---|---|---|
-| Configurator load, cold cache (5 runs: min / median / max) | 4 000 ms | 155 / 178 / 228 ms | 187 / 205 / 239 ms |
-| `POST /api/compat/check`, 8-part build (30 runs: median / p95 / max) | 1 000 ms | 8 / 10 / 11 ms | 9 / 11 / 12 ms |
-| `POST /api/configurator/evaluate` (check + prices), 8 parts | 1 000 ms | 11 / 13 / 13 ms | 11 / 15 / 15 ms |
-| Click on a part → compatibility status on screen (includes the 150 ms debounce) | 1 000 ms | 164 ms | 165 ms |
+| Configurator load, cold cache (5 runs: min / median / max) | 4 000 ms | 141 / 144 / 147 ms | 181 / 199 / 228 ms |
+| `POST /api/compat/check`, 8-part build (30 runs: median / p95 / max) | 1 000 ms | 8 / 9 / 9 ms | 9 / 11 / 12 ms |
+| `POST /api/configurator/evaluate` (check + prices), 8 parts | 1 000 ms | 9 / 11 / 11 ms | 9 / 11 / 11 ms |
+| Click on a part → verdict on screen (picker closing, 150 ms debounce, request, render) | 1 000 ms | 513 ms | 479 ms |
 
-Both requirements are met with a margin of more than an order of magnitude. Frontend
+Both requirements are met. The server-side check has a margin of two orders of
+magnitude; the end-to-end figure in the browser uses about half of the allowed second,
+most of it being the picker's closing animation and the debounce. Frontend
 bundle: 306 kB JavaScript (98 kB gzip) + 34 kB CSS; the admin section is a separate
 17 kB chunk.
 

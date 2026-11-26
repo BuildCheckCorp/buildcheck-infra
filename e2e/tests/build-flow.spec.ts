@@ -131,6 +131,22 @@ test("an unknown public link shows a clear message, not a broken page", async ({
   await expect(page.getByText(/не найдена|закрыт/i).first()).toBeVisible();
 });
 
+test("security headers are sent for pages, assets and the API", async ({ request }) => {
+  const index = await request.get("/");
+  const html = await index.text();
+  const asset = html.match(/\/assets\/[^"']+\.js/)?.[0];
+  expect(asset, "index.html references a script bundle").toBeTruthy();
+  for (const path of ["/", "/b/some-token", asset!, "/api/health"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["strict-transport-security"], path).toContain("max-age=");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["x-frame-options"], path).toBe("DENY");
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+  }
+  expect((await request.get("/")).headers()["cache-control"]).toBe("no-cache");
+  expect((await request.get(asset!)).headers()["cache-control"]).toContain("immutable");
+});
+
 test("the interface is in Russian and the catalogue filters work", async ({ page, request }) => {
   await page.goto("/catalog");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");

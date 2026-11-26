@@ -32,10 +32,14 @@ if ! docker compose exec -T postgres sh -c \
     exit 1
 fi
 
-# An empty or truncated archive must never replace a good backup.
-if ! gzip -t "$TMP" 2>/dev/null || [ "$(gzip -dc "$TMP" | head -c 200 | wc -c)" -lt 50 ]; then
+# An empty or truncated archive must never replace a good backup. POSIX sh has no
+# `pipefail`, so the check above only sees gzip's exit status: a pg_dump that died
+# half-way still yields a valid gzip file. pg_dump writes a completion marker as
+# its very last lines - require it.
+if ! gzip -t "$TMP" 2>/dev/null ||
+    ! gzip -dc "$TMP" | tail -n 5 | grep -q 'PostgreSQL database dump complete'; then
     rm -f "$TMP"
-    echo "$(date -Iseconds) backup FAILED: dump is empty or corrupted" >&2
+    echo "$(date -Iseconds) backup FAILED: dump is empty, truncated or corrupted" >&2
     exit 1
 fi
 
