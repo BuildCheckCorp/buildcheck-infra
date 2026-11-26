@@ -11,6 +11,7 @@ x-backend-env: &backend-env
   REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@buildcheck.example.com}
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+  AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
   CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:5173,app://buildcheck}
   SEED_ON_START: ${SEED_ON_START:-true}
   PARSER_USER_AGENT: ${PARSER_USER_AGENT:-}
