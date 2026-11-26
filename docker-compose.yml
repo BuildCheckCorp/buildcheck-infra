@@ -4,11 +4,12 @@
 name: buildcheck
 
 x-backend-env: &backend-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-buildcheck}:${POSTGRES_PASSWORD:-buildcheck}@postgres:5432/${POSTGRES_DB:-buildcheck}
   JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-before-deploying-0123456789}
   ACCESS_TOKEN_TTL_MINUTES: ${ACCESS_TOKEN_TTL_MINUTES:-15}
   REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
-  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@buildcheck.local}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@buildcheck.example.com}
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
   CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:5173,app://buildcheck}
   SEED_ON_START: ${SEED_ON_START:-true}

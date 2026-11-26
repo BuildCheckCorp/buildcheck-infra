@@ -1170,6 +1170,18 @@
               }
             ],
             "title": "Q"
+          },
+          "replace_component_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part of the build the candidate would replace. Without it the candidate replaces the whole category for single-part categories and is ADDED for memory and storage.",
+            "title": "Replace Component Id"
           }
         },
         "required": [
@@ -1823,6 +1835,7 @@
             "required": false,
             "schema": {
               "default": 1,
+              "maximum": 10000,
               "minimum": 1,
               "title": "Page",
               "type": "integer"
@@ -3036,6 +3049,7 @@
             "required": false,
             "schema": {
               "default": 1,
+              "maximum": 10000,
               "minimum": 1,
               "title": "Page",
               "type": "integer"

@@ -60,7 +60,7 @@ No `.env` file is needed for local development.
 | Web UI | <https://localhost> |
 | API docs (Swagger) | <https://localhost/api/docs> |
 | Health check | <https://localhost/api/health> |
-| Administrator | `admin@buildcheck.local` / `admin12345` (development default) |
+| Administrator | `admin@buildcheck.example.com` / `admin12345` (development default) |
 | Reference builds | `https://localhost/b/demo-ok-am5-gaming`, `…/demo-ok-intel-arrow-lake`, `…/demo-bad-platform-mix`, `…/demo-bad-sff-overflow`, `…/demo-bad-power-and-storage` |
 
 If ports 80/443 are busy, set `HTTP_PORT` / `HTTPS_PORT` in `.env`.
