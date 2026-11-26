@@ -89,6 +89,24 @@ services:
       timeout: 5s
       retries: 20
 
+  # End-to-end tests. Not started by `docker compose up`; run with:
+  #   docker compose --profile e2e run --rm e2e
+  e2e:
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.49.1-noble
+    working_dir: /e2e
+    environment:
+      E2E_BASE_URL: https://nginx
+      CI: "1"
+    volumes:
+      - ./e2e:/e2e
+      - e2e_node_modules:/e2e/node_modules
+    depends_on:
+      nginx:
+        condition: service_healthy
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+
 volumes:
   pgdata:
   certs:
+  e2e_node_modules:

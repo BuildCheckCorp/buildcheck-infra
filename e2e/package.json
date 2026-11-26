@@ -1,0 +1,14 @@
+{
+  "name": "buildcheck-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "End-to-end tests of BuildCheck (Playwright)",
+  "scripts": {
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@types/node": "^22.9.0"
+  }
+}

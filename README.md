@@ -1,29 +1,230 @@
 # buildcheck-infra
 
-Infrastructure of **BuildCheck**: Docker Compose stack, nginx, backups, end-to-end tests
-and project-wide documentation.
+Infrastructure of **BuildCheck** — a PC configurator for the Russian market that checks
+part compatibility and compares prices from DNS, Citilink and Ozon.
 
-## Layout
+This repository holds what ties the system together: the Docker Compose stack, nginx,
+backups, end-to-end tests and the project-wide documentation.
 
-All four repositories must be cloned side by side:
+| Repository | What it is |
+|---|---|
+| `buildcheck-backend` | FastAPI REST API, compatibility engine, store parsers, seed catalogue |
+| `buildcheck-frontend` | React + TypeScript + Vite web UI |
+| `buildcheck-desktop` | Electron client for Windows (same UI, same API) |
+| `buildcheck-infra` | this repository |
+
+## Contents
 
 ```
-buildcheck/
-  buildcheck-backend/
-  buildcheck-frontend/
-  buildcheck-desktop/
-  buildcheck-infra/      <- you are here
+docker-compose.yml        postgres, backend, parser-worker, nginx (+ e2e profile)
+nginx/nginx.conf          static frontend, /api proxy, HTTP -> HTTPS, security headers
+nginx/10-selfsigned-cert.sh   creates a development certificate on first start
+backup.sh                 pg_dump with 7-day rotation
+e2e/                      Playwright end-to-end tests
+docs/openapi.json         API contract exported from the backend (frontend types are generated from it)
+docs/API.md               API guide
+docs/architecture.md      components, data model, compatibility rules, parsers
+docs/class-diagram.md     class diagram (+ rendered .svg / .png)
+docs/https-certbot.md     Let's Encrypt for production
+DECISIONS.md              decisions taken during development and why
+REPORT.md                 what was done, measurements, parser status, known gaps
 ```
 
-## Run
+## Quick start
+
+Requirements: Docker with Compose v2. Nothing else.
+
+Clone the four repositories **side by side** in one parent folder (the compose file
+builds the images from `../buildcheck-backend` and `../buildcheck-frontend`):
 
 ```bash
+mkdir buildcheck && cd buildcheck
+git clone <url>/buildcheck-backend
+git clone <url>/buildcheck-frontend
+git clone <url>/buildcheck-desktop
+git clone <url>/buildcheck-infra
+
 cd buildcheck-infra
 docker compose up --build
 ```
 
-Then open <https://localhost> (the development certificate is self-signed, so the
-browser shows a warning once).
+Open <https://localhost>. The development certificate is self-signed, so the browser
+shows a warning once — accept it.
 
-No `.env` file is needed for local development; copy `.env.example` to `.env` to
-override the defaults. **Change every secret before deploying.**
+The first start applies database migrations, creates the administrator and loads the
+demo catalogue (82 components with demo prices from three stores, 5 reference builds).
+No `.env` file is needed for local development.
+
+| | |
+|---|---|
+| Web UI | <https://localhost> |
+| API docs (Swagger) | <https://localhost/api/docs> |
+| Health check | <https://localhost/api/health> |
+| Administrator | `admin@buildcheck.local` / `admin12345` (development default) |
+| Reference builds | `https://localhost/b/demo-ok-am5-gaming`, `…/demo-ok-intel-arrow-lake`, `…/demo-bad-platform-mix`, `…/demo-bad-sff-overflow`, `…/demo-bad-power-and-storage` |
+
+If ports 80/443 are busy, set `HTTP_PORT` / `HTTPS_PORT` in `.env`.
+
+Stop: `docker compose down`. Stop and erase all data: `docker compose down -v`.
+
+## Configuration
+
+Copy `.env.example` to `.env` and edit. Every variable has a development default in
+`docker-compose.yml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `buildcheck` | database credentials |
+| `JWT_SECRET` | dev value | signing key for tokens — **must be changed** |
+| `ACCESS_TOKEN_TTL_MINUTES` / `REFRESH_TOKEN_TTL_DAYS` | `15` / `30` | token lifetimes |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev values | administrator created on first start — **must be changed** |
+| `CORS_ORIGINS` | `https://localhost,http://localhost:5173,app://buildcheck` | origins allowed to call the API (`app://buildcheck` is the desktop client) |
+| `SEED_ON_START` | `true` | load the demo catalogue (never overwrites real prices) |
+| `PARSER_RESPECT_ROBOTS` | `true` | obey robots.txt of the stores |
+| `PARSER_DELAY_SECONDS` | `3` | minimum pause between requests to one site |
+| `PARSER_MAX_PAGES_PER_RUN` | `100` | page budget of one store update |
+| `PARSER_USE_BROWSER` | `true` | render pages in headless Chromium |
+| `PARSER_USER_AGENT` | empty | override the User-Agent |
+| `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | `4` / `0` / `Europe/Moscow` | daily price update time |
+| `SERVER_NAME` | `localhost` | name in the self-signed certificate |
+| `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | published ports |
+
+## Tests
+
+```bash
+# Backend: pytest in a container with a throwaway PostgreSQL
+cd ../buildcheck-backend
+docker compose -f docker-compose.test.yml run --rm --build tests
+docker compose -f docker-compose.test.yml down -v
+
+# Frontend: vitest
+cd ../buildcheck-frontend
+docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c "npm ci && npm test"
+
+# End-to-end: Playwright (Chromium + Firefox) against the running stack
+cd ../buildcheck-infra
+docker compose up --build -d --wait
+docker compose --profile e2e run --rm e2e
+```
+
+The e2e scenario: register → assemble a build with a conflict → fix it → save → open the
+public link without logging in. The HTML report is written to `e2e/playwright-report/`.
+
+## Updating prices
+
+The `parser-worker` container updates prices every day at 04:00 Moscow time. An
+administrator can start an update for all stores or one store from the admin panel
+(**Админка → Обновление цен**) and read the run journal with errors there.
+
+From the command line:
+
+```bash
+docker compose exec parser-worker python -m parsers.run citilink   # or dns, ozon, all
+```
+
+A failure of one store's parser does not affect the others; the site keeps showing the
+last saved prices. See `REPORT.md` for the current status of each parser.
+
+## Backups
+
+`backup.sh` dumps the database into `./backups/buildcheck-<timestamp>.sql.gz` and deletes
+dumps older than 7 days (`BACKUP_DIR` and `RETENTION_DAYS` can override both).
+
+```bash
+./backup.sh
+```
+
+Daily at 03:30 — add to the crontab of a user allowed to run Docker (`crontab -e`):
+
+```cron
+30 3 * * * cd /opt/buildcheck/buildcheck-infra && ./backup.sh >> /var/log/buildcheck-backup.log 2>&1
+```
+
+Restore:
+
+```bash
+gunzip -c backups/buildcheck-20261127-033000.sql.gz | \
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Copy the `backups/` folder off the server regularly (rsync, object storage): a backup
+that lives only on the same disk does not protect against losing the server.
+
+## Deployment on a Linux VPS (Russia)
+
+Tested layout: Ubuntu 22.04/24.04 or Debian 12, 2 vCPU, 4 GB RAM, 20 GB disk (Chromium
+in the parser worker is the main memory consumer). Personal data (e-mail addresses) is
+stored in PostgreSQL on this server, so pick a provider with data centres in Russia
+(152-FZ localisation requirement).
+
+1. **Server basics**
+
+   ```bash
+   sudo apt update && sudo apt -y upgrade
+   sudo apt -y install git ufw
+   sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER   # log out and in again
+   ```
+
+2. **Code**
+
+   ```bash
+   sudo mkdir -p /opt/buildcheck && sudo chown $USER /opt/buildcheck && cd /opt/buildcheck
+   git clone <url>/buildcheck-backend
+   git clone <url>/buildcheck-frontend
+   git clone <url>/buildcheck-infra
+   ```
+
+3. **Secrets**
+
+   ```bash
+   cd buildcheck-infra && cp .env.example .env && chmod 600 .env
+   python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # -> JWT_SECRET
+   ```
+
+   Set in `.env`: `POSTGRES_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+   `SERVER_NAME=<your domain>`, `CORS_ORIGINS=https://<your domain>,app://buildcheck`.
+   Set `SEED_ON_START=false` if you do not want the demo catalogue.
+
+4. **Start**
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps          # all services "healthy"
+   curl -k https://localhost/api/health
+   ```
+
+5. **Real certificate** — follow `docs/https-certbot.md`.
+
+6. **Backups** — add the cron line from the section above.
+
+7. **Policy page** — fill in the operator details in the personal-data policy text
+   (`buildcheck-frontend`, privacy page) before opening the site to users.
+
+**Update to a new version**
+
+```bash
+cd /opt/buildcheck
+for r in buildcheck-backend buildcheck-frontend buildcheck-infra; do git -C $r pull; done
+cd buildcheck-infra && ./backup.sh && docker compose up --build -d
+```
+
+Database migrations are applied automatically when the backend starts.
+
+**Logs and diagnostics**
+
+```bash
+docker compose logs -f backend
+docker compose logs -f parser-worker
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+## Security notes
+
+- HTTPS only (HTTP redirects), HSTS, `X-Content-Type-Options`, `X-Frame-Options`.
+- Passwords are stored as argon2id hashes; tokens are short-lived JWTs with rotating
+  refresh tokens.
+- PostgreSQL is not published outside the compose network.
+- No secrets in git: only `.env.example`. The development defaults in
+  `docker-compose.yml` are for local use only.

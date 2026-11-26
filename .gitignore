@@ -2,6 +2,8 @@
 certbot-www/*
 !certbot-www/.gitkeep
 backups/
+letsencrypt/
+renew-cert.sh
 node_modules/
 e2e/node_modules/
 e2e/test-results/
