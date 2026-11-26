@@ -1,0 +1,94 @@
+# BuildCheck — full stack. From this folder:  docker compose up --build
+# Works without a .env file (development defaults below); create .env from
+# .env.example to override them. CHANGE ALL SECRETS BEFORE DEPLOYING.
+name: buildcheck
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-buildcheck}:${POSTGRES_PASSWORD:-buildcheck}@postgres:5432/${POSTGRES_DB:-buildcheck}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-before-deploying-0123456789}
+  ACCESS_TOKEN_TTL_MINUTES: ${ACCESS_TOKEN_TTL_MINUTES:-15}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@buildcheck.local}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+  CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost,http://localhost:5173,app://buildcheck}
+  SEED_ON_START: ${SEED_ON_START:-true}
+  PARSER_USER_AGENT: ${PARSER_USER_AGENT:-}
+  PARSER_RESPECT_ROBOTS: ${PARSER_RESPECT_ROBOTS:-true}
+  PARSER_DELAY_SECONDS: ${PARSER_DELAY_SECONDS:-3}
+  PARSER_MAX_ITEMS_PER_RUN: ${PARSER_MAX_ITEMS_PER_RUN:-40}
+  PARSER_USE_BROWSER: ${PARSER_USE_BROWSER:-true}
+  PARSER_SCHEDULE_HOUR: ${PARSER_SCHEDULE_HOUR:-4}
+  PARSER_SCHEDULE_MINUTE: ${PARSER_SCHEDULE_MINUTE:-0}
+  PARSER_TIMEZONE: ${PARSER_TIMEZONE:-Europe/Moscow}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-buildcheck}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-buildcheck}
+      POSTGRES_DB: ${POSTGRES_DB:-buildcheck}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: ../buildcheck-backend
+    image: buildcheck-backend:latest
+    restart: unless-stopped
+    command: ["api"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  parser-worker:
+    image: buildcheck-backend:latest
+    restart: unless-stopped
+    command: ["parser-worker"]
+    environment: *backend-env
+    # Chromium needs more shared memory than the 64 MB Docker default.
+    shm_size: 1gb
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: ../buildcheck-frontend
+    image: buildcheck-web:latest
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/10-selfsigned-cert.sh:/docker-entrypoint.d/10-selfsigned-cert.sh:ro
+      - certs:/etc/nginx/certs
+      - ./certbot-www:/var/www/certbot:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:
+  certs:
