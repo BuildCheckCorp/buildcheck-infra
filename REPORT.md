@@ -15,7 +15,7 @@ limitation and is described under [Parsers](#parsers).
 | Definition of Done | Status |
 |---|---|
 | `docker compose up --build` from a clean state starts everything, the frontend opens, the seed is loaded, the admin is created from `.env` | **Done** — verified after `docker compose down -v` |
-| All tests green (pytest, vitest, Playwright) | **Done** — 198 + 81 + 14, see [Tests](#tests) |
+| All tests green (pytest, vitest, Playwright) | **Done** — 198 + 123 + 16, see [Tests](#tests) |
 | Five reference builds checked correctly (≥ 95 %) | **Done** — 100 %: 11 of 11 expected errors found, no false errors |
 | README, `.env.example`, clean history in each of the 4 repositories; `DECISIONS.md`, `REPORT.md`, class diagram (`.md`, `.svg`, `.png`) in `buildcheck-infra` | **Done** |
 
@@ -44,9 +44,9 @@ Screenshots of the real application are in [`docs/screenshots/`](docs/screenshot
 |---|---|---|
 | Backend, `pytest` | container + throwaway PostgreSQL | **198 passed** |
 | Backend lint, `ruff check` | container | clean |
-| Frontend, `vitest` | clean `node:22-alpine` container (`npm ci`) | **81 passed**; `tsc` strict + `vite build` clean |
+| Frontend, `vitest` | clean `node:22-alpine` container (`npm ci`) | **123 passed**; `tsc` strict + `vite build` clean |
 | Desktop, Node test runner | host | **7 passed** |
-| End-to-end, Playwright | container against the stack started from a clean state | **14 passed** (7 tests × Chromium and Firefox) |
+| End-to-end, Playwright | container against the running stack | **16 passed** (8 tests × Chromium and Firefox) |
 
 The main e2e scenario: registration (consent is required) → CPU + mismatching
 motherboard → the conflict is reported and both parts are marked → the motherboard is
@@ -187,12 +187,25 @@ Stage 12 was added by the owner after the start. Done within it:
 - real and demo prices are visually different (demo badge vs. collection time);
 - login/registration rate limit; refusal to start in production with development secrets;
 - backend code review by an independent reviewer: 13 findings, 12 fixed with regression
-  tests, 1 documented above (large-catalogue starvation).
+  tests, 1 documented above (large-catalogue starvation);
+- independent review of the frontend, desktop client and infrastructure: 10 findings, all
+  fixed — two tabs refreshing a rotating token no longer log each other out; tabs follow
+  logout / account switch made in another tab; edits made while a save is in flight are
+  kept; an outdated compatibility verdict is never shown as current (neutral "checking" /
+  "could not check" states); store and journal links are rendered only for http(s) URLs;
+  drafts of saved builds are no longer shared between tabs; security headers and a
+  Content-Security-Policy on every response (they were missing on pages and assets);
+  `backup.sh` rejects a truncated dump; the desktop window is not restored on a
+  disconnected monitor; the UI timing test now measures a real verdict.
+
+Checked only by automated tests, not by hand in a browser: the two-tab token refresh
+collision, the save-while-editing race and the account switch in another tab. The
+truncated-dump branch of `backup.sh` was not reproduced either (the normal path was run
+on the stack).
 
 Not done from the stage-12 list: a separate keyboard-only walkthrough of every screen,
-an application icon for the desktop client, a second independent review of the frontend
-and desktop code, and a re-check of every catalogue characteristic against manufacturer
-sites.
+an application icon for the desktop client, and a re-check of every catalogue
+characteristic against manufacturer sites.
 
 ## What to do next
 
