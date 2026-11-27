@@ -26,8 +26,6 @@ docs/API.md               API guide
 docs/architecture.md      components, data model, compatibility rules, parsers
 docs/class-diagram.md     class diagram (+ rendered .svg / .png)
 docs/https-certbot.md     Let's Encrypt for production
-DECISIONS.md              decisions taken during development and why
-REPORT.md                 what was done, measurements, parser status, known gaps
 ```
 
 ## Quick start
@@ -140,7 +138,8 @@ catalogue by part number, then by brand + model; for Ozon only new items from tr
 sellers are accepted. Every unusable row is listed in the run journal.
 
 A failure of one store's parser does not affect the others; the site keeps showing the
-last saved prices. See `REPORT.md` for the current status of each parser.
+last saved prices. The status of each parser's last run is in the admin panel
+(Парсеры).
 
 ## Backups
 

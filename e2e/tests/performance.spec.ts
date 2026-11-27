@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
  * Non-functional requirements, measured on the running stack:
  *   - the configurator loads in <= 4 s;
  *   - a compatibility check takes <= 1 s.
- * The measured values are printed (they are copied into REPORT.md).
+ * The measured values are printed.
  */
 
 const LOAD_LIMIT_MS = 4000;
