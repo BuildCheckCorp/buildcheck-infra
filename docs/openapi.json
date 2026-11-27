@@ -35,6 +35,32 @@
         "title": "AuthOut",
         "type": "object"
       },
+      "Body_import_prices": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Price list: YML feed or CSV with a header row",
+            "title": "File",
+            "type": "string"
+          },
+          "store": {
+            "description": "Store the prices belong to",
+            "enum": [
+              "dns",
+              "citilink",
+              "ozon"
+            ],
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store",
+          "file"
+        ],
+        "title": "Body_import_prices",
+        "type": "object"
+      },
       "BuildCreateIn": {
         "properties": {
           "items": {
@@ -828,7 +854,8 @@
           "trigger": {
             "enum": [
               "schedule",
-              "manual"
+              "manual",
+              "import"
             ],
             "title": "Trigger",
             "type": "string"
@@ -915,7 +942,8 @@
           "trigger": {
             "enum": [
               "schedule",
-              "manual"
+              "manual",
+              "import"
             ],
             "title": "Trigger",
             "type": "string"
@@ -1961,6 +1989,53 @@
           }
         ],
         "summary": "Parser Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/prices/import": {
+      "post": {
+        "description": "Load prices of one store from a file (feed from the store, licensed provider, manual table).\n\nRows are matched with the catalogue like parser results; the outcome is a run\nwith trigger \"import\" in the journal, returned here with its problems.",
+        "operationId": "import_prices",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_prices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Prices",
         "tags": [
           "admin"
         ]

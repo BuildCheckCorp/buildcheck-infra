@@ -122,6 +122,23 @@ From the command line:
 docker compose exec parser-worker python -m parsers.run citilink   # or dns, ozon, all
 ```
 
+**Prices from a file.** DNS and Ozon refuse automated clients, so their real prices can
+only come from a price list received legitimately (from the store, a licensed data
+provider, or typed by hand). Upload it in **Админка → Обновление цен → Загрузка цен из
+файла**, or from the command line:
+
+```bash
+docker compose cp prices.csv parser-worker:/tmp/prices.csv
+docker compose exec parser-worker python -m parsers.feed dns /tmp/prices.csv
+```
+
+Accepted: a YML feed (`<offer>` with `vendorCode`, `price`, `url`, `available`) or a CSV
+with a header row — columns `артикул`/`mpn`, `бренд`, `модель`, `название`, `цена`
+(required), `наличие`, `ссылка`, `продавец`. Example:
+`buildcheck-backend/seed/examples/price-import-example.csv`. Rows are matched with the
+catalogue by part number, then by brand + model; for Ozon only new items from trusted
+sellers are accepted. Every unusable row is listed in the run journal.
+
 A failure of one store's parser does not affect the others; the site keeps showing the
 last saved prices. See `REPORT.md` for the current status of each parser.
 

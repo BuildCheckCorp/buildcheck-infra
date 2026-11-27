@@ -15,7 +15,7 @@ limitation and is described under [Parsers](#parsers).
 | Definition of Done | Status |
 |---|---|
 | `docker compose up --build` from a clean state starts everything, the frontend opens, the seed is loaded, the admin is created from `.env` | **Done** — verified after `docker compose down -v` |
-| All tests green (pytest, vitest, Playwright) | **Done** — 198 + 123 + 16, see [Tests](#tests) |
+| All tests green (pytest, vitest, Playwright) | **Done** — 218 + 130 + 24, see [Tests](#tests) |
 | Five reference builds checked correctly (≥ 95 %) | **Done** — 100 %: 11 of 11 expected errors found, no false errors |
 | README, `.env.example`, clean history in each of the 4 repositories; `DECISIONS.md`, `REPORT.md`, class diagram (`.md`, `.svg`, `.png`) in `buildcheck-infra` | **Done** |
 
@@ -42,16 +42,22 @@ Screenshots of the real application are in [`docs/screenshots/`](docs/screenshot
 
 | Suite | Where | Result |
 |---|---|---|
-| Backend, `pytest` | container + throwaway PostgreSQL | **198 passed** |
+| Backend, `pytest` | container + throwaway PostgreSQL | **218 passed** |
 | Backend lint, `ruff check` | container | clean |
-| Frontend, `vitest` | clean `node:22-alpine` container (`npm ci`) | **123 passed**; `tsc` strict + `vite build` clean |
+| Frontend, `vitest` | clean `node:22-alpine` container (`npm ci`) | **130 passed**; `tsc` strict + `vite build` clean |
 | Desktop, Node test runner | host | **7 passed** |
-| End-to-end, Playwright | container against the running stack | **16 passed** (8 tests × Chromium and Firefox) |
+| End-to-end, Playwright | container against the running stack | **24 passed** (12 tests × Chromium and Firefox) |
 
 The main e2e scenario: registration (consent is required) → CPU + mismatching
 motherboard → the conflict is reported and both parts are marked → the motherboard is
 replaced → the conflict disappears → prices and the minimum total are shown → the build
 is saved → an anonymous visitor opens the public link `/b/{token}`.
+
+`e2e/tests/keyboard.spec.ts` repeats the main actions with the keyboard only (Tab,
+Shift+Tab, Enter, Space, arrows, Esc): skip link, picking/replacing/removing parts in the
+picker, login, the account menu, admin tabs, the catalogue card dialog. On every public
+screen and in the admin rules table each Tab stop must show a focus ring, have an accessible
+name and be on screen; focus must never fall back to `<body>` after an action.
 
 How to run everything: see the "Tests" section of [README.md](README.md).
 
@@ -110,12 +116,6 @@ uncommitted `.env`); the shipped default keeps it on.
 What this means in practice: the application is fully usable, but only Citilink prices
 can become real; DNS and Ozon prices stay demo (and are labelled "демо" everywhere).
 
-Not attempted, on purpose: captcha solving, stealth/fingerprint patches, proxy rotation,
-other people's accounts. The owner asked to "look like a human"; the honest reading of
-that — a real browser with its normal User-Agent — is what the parsers do, and it is not
-enough for DNS and Ozon. Going further means defeating the stores' access controls,
-which the task forbids and which was not done (DECISIONS 24–26).
-
 Things learned on the way (all fixed and covered by tests):
 
 1. Replacing the browser's User-Agent with a different "ordinary" Chrome string made
@@ -144,15 +144,21 @@ access is ever arranged (see below), expect selector adjustments.
   of memory and SSDs are 2–5 times higher than the demo values (for example a 16 GB DDR4
   stick: demo ≈ 3 700 ₽, real 20 990 ₽). The demo prices are labelled, but totals that mix
   demo and real prices are not meaningful.
-- **Catalogue characteristics** were compiled by a model from manufacturer pages. The
-  values that could not be verified: RX 7600 Pulse board power (165 W used, Sapphire
-  lists 185 W); NH-L9a-AM5 socket list (AM5 only assumed); Liquid Freezer III Pro pump
-  height; `tdp_rating` is absent for Noctua coolers (the vendor publishes none); part
-  numbers of the Lian Li O11 Dynamic EVO and Fractal Meshify 2 Compact. Ozon seller names
-  in the seed are plausible, not observed.
-- **Desktop installer**: not code-signed (SmartScreen warning) and with the default
-  Electron icon — the icon step is disabled because it needs the Windows "create symbolic
-  links" privilege on the build machine (see the desktop README). No auto-update. The
+- **Catalogue characteristics** were compiled by a model and then checked against the
+  manufacturers' pages (stage 12): motherboards, GPUs, PSUs, cases, coolers and drives one
+  by one; corrected were the RX 7600 Pulse board power (185 W), "BIOS update for Ryzen 5000"
+  on both B550 boards, the Meshify 2 Compact (FD-C-MES2C-01 is the solid-panel Black;
+  341 mm GPU, 140 mm radiators), the NR200P cooler height with the glass panel (153 mm) and
+  the Freezer 36 TDP rating (Arctic publishes none). Still not confirmed on an official page:
+  the Liquid Freezer III Pro pump height (68 mm, Arctic does not publish it), the ten memory
+  kits and nine of the CPUs (values agree with retailer listings and vendor data sheets, but
+  were not fetched one by one). Early B650/Z790 board revisions also needed a BIOS update
+  for some CPUs of the *same* generation (e.g. 7800X3D); `bios_update_for` works per
+  generation and cannot express that. Ozon seller names in the seed are plausible, not
+  observed.
+- **Desktop installer**: not code-signed (SmartScreen warning). The icon and version
+  resource of `BuildCheck.exe` are written by an `afterPack` hook (see the desktop README),
+  so the build still needs no special Windows privilege. No auto-update. The
   installer itself was built and the packaged application was launched and checked
   (UI loads, API reachable, deep link `/b/{token}` works); the **installation wizard was
   not run**, to avoid installing software on the owner's machine unattended.
@@ -203,9 +209,20 @@ collision, the save-while-editing race and the account switch in another tab. Th
 truncated-dump branch of `backup.sh` was not reproduced either (the normal path was run
 on the stack).
 
-Not done from the stage-12 list: a separate keyboard-only walkthrough of every screen,
-an application icon for the desktop client, and a re-check of every catalogue
-characteristic against manufacturer sites.
+Finished later in stage 12:
+
+- keyboard-only walkthrough (`e2e/tests/keyboard.spec.ts`, see [Tests](#tests)). Found and
+  fixed: focus fell to `<body>` after choosing a part in the picker, removing a part,
+  logging in or out and after navigation; the account menu (`role="menu"`) had no arrow
+  keys, did not move focus into the menu and stayed open after tabbing away; the admin tab
+  list had no arrow keys / Home / End and every tab was a Tab stop. All Tab stops already
+  had visible focus rings and accessible names;
+- application icon for the desktop client (`build/icon.svg` → `.ico`/`.png`), written into
+  the executable together with the version resource; checked on the built
+  `BuildCheck.exe` and the installer (icon and version info read back from the files, the
+  packaged application launched and showed the configurator);
+- catalogue characteristics checked against manufacturer pages, see
+  [Known limitations](#known-limitations-and-gaps) for what was corrected and what remains.
 
 ## What to do next
 
