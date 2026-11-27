@@ -1,0 +1,157 @@
+@startuml class-diagram-word
+' Диаграмма классов BuildCheck, компактная версия для печати (A4).
+' Типы параметров опущены — полная версия в class-diagram.md.
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 40
+skinparam linetype ortho
+hide empty members
+
+package "Сервисы (app/services)" as S {
+  class BuildService {
+    +evaluate(items): EvaluationOut
+    +create(user, name, items): Build
+    +update(user, build_id, name, items): Build
+    +delete(user, build_id): None
+    +set_item(user, build_id, component_id, qty): Build
+    +replace_item(user, build_id, component_id, new_id): Build
+    +enable_share(user, build_id, regenerate): ShareOut
+    +get_shared(share_token): SharedBuildOut
+  }
+  class PriceService {
+    +calculate(items): PricingOut
+    +best_offer(component): Offer
+    +visible_offers(component): list[Offer]
+    +trusted_sellers(): set[str]
+  }
+  class RecommendationService {
+    +recommend(request, build): RecommendationOut
+  }
+  class UserService {
+    +register(email, password, consent): User
+    +authenticate(email, password): User
+    +issue_tokens(user): TokenPair
+    +refresh(refresh_token): TokenPair
+    +delete_account(user, password): None
+  }
+}
+
+package "Совместимость (app/compat)" as C {
+  class CompatEngine {
+    +check(parts): CompatReport
+    +is_compatible_with(parts, candidate): bool
+    +effective_params(rule): dict
+    +is_enabled(rule): bool
+  }
+  abstract class BaseRule {
+    +code: str
+    +default_severity: Severity
+    +default_params: dict
+    +{abstract} check(ctx, params): list[Finding]
+  }
+  class CpuMotherboardSocketRule {
+    +check(ctx, params): list[Finding]
+  }
+  class PsuWattageRule {
+    +check(ctx, params): list[Finding]
+  }
+}
+
+package "Модели (app/models)" as M {
+  class User {
+    +id: int
+    +email: str
+    +role: str
+  }
+  class Build {
+    +id: int
+    +name: str
+    +share_token: str
+  }
+  class Component {
+    +id: int
+    +category: str
+    +brand: str
+    +model: str
+    +mpn: str
+    +specs: dict
+  }
+  class Offer {
+    +store: str
+    +price: Decimal
+    +in_stock: bool
+    +seller: str
+    +is_demo: bool
+  }
+  class TrustedSeller {
+    +name: str
+  }
+}
+
+package "Парсеры (parsers)" as P {
+  abstract class BaseParser {
+    +store: str
+    +{abstract} start_urls(): list[str]
+    +{abstract} parse(html, url): list[RawOffer]
+    +fetch(url): str
+    +normalize(raw): NormalizedOffer
+    +save(offer): Offer
+    +run(run, trigger): ParserRun
+    +stale_components(): list[Component]
+  }
+  class DnsParser
+  class CitilinkParser
+  class OzonParser {
+    +normalize(raw): NormalizedOffer
+  }
+  class FeedImporter {
+    +import_file(content, filename): ParserRun
+  }
+  class Normalizer {
+    +find_component(mpn, brand, model, title)
+    +normalize(raw): NormalizedOffer
+  }
+  class ParserScheduler {
+    +enqueue_all(trigger): list[int]
+    +process_queue(): int
+    +execute(db, run): ParserRun
+    +start(): None
+  }
+}
+
+' ярусы сверху вниз: сервисы -> совместимость -> модели -> парсеры
+' (невидимые связи между классами соседних ярусов)
+UserService -[hidden]down- CompatEngine
+CpuMotherboardSocketRule -[hidden]down- User
+PsuWattageRule -[hidden]down- TrustedSeller
+Offer -[hidden]down- BaseParser
+
+BaseRule <|-- CpuMotherboardSocketRule
+BaseRule <|-- PsuWattageRule
+BaseParser <|-- DnsParser
+BaseParser <|-- CitilinkParser
+BaseParser <|-- OzonParser
+BaseParser <|-- FeedImporter
+
+CompatEngine o-- "25" BaseRule : правила
+BuildService ..> CompatEngine
+BuildService ..> PriceService
+RecommendationService ..> CompatEngine
+RecommendationService ..> PriceService
+UserService ..> User
+PriceService ..> TrustedSeller
+User "1" *-- "0..*" Build
+Build "0..*" o-- "0..*" Component : build_items
+Component "1" *-- "0..3" Offer
+ParserScheduler ..> BaseParser : запускает
+BaseParser ..> Normalizer
+BaseParser ..> Offer : сохраняет
+Normalizer ..> Component : ищет
+OzonParser ..> TrustedSeller
+@enduml

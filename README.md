@@ -78,7 +78,7 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev values | administrator created on first start — **must be changed** |
 | `CORS_ORIGINS` | `https://localhost,http://localhost:5173,app://buildcheck` | origins allowed to call the API (`app://buildcheck` is the desktop client) |
 | `SEED_ON_START` | `true` | load the demo catalogue (never overwrites real prices) |
-| `PARSER_RESPECT_ROBOTS` | `true` | obey robots.txt of the stores |
+| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default) |
 | `PARSER_DELAY_SECONDS` | `3` | minimum pause between requests to one site |
 | `PARSER_MAX_PAGES_PER_RUN` | `100` | page budget of one store update |
 | `PARSER_USE_BROWSER` | `true` | render pages in headless Chromium |
