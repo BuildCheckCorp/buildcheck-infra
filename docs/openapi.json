@@ -985,6 +985,48 @@
         "title": "ParserRunPage",
         "type": "object"
       },
+      "ParserRunReport": {
+        "description": "What a store update searched for and what it found.\n\nBuilt from the search journal, which keeps only the latest search of each part: a part\nsearched again by a later run of the store is shown in that run's report instead.",
+        "properties": {
+          "found_count": {
+            "title": "Found Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunReportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "not_found_count": {
+            "title": "Not Found Count",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "store": {
+            "enum": [
+              "dns",
+              "citilink",
+              "regard"
+            ],
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "store",
+          "found_count",
+          "not_found_count",
+          "items"
+        ],
+        "title": "ParserRunReport",
+        "type": "object"
+      },
       "PriceLine": {
         "properties": {
           "best_offer": {
@@ -1411,6 +1453,90 @@
           }
         },
         "title": "RuleUpdateIn",
+        "type": "object"
+      },
+      "RunReportItem": {
+        "description": "One catalogue part a run searched for in the store.",
+        "properties": {
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "component_id": {
+            "title": "Component Id",
+            "type": "integer"
+          },
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "offer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Product page in the store, when found",
+            "title": "Offer Url"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The store's current real price, when found",
+            "title": "Price"
+          },
+          "search_url": {
+            "description": "The store search the parser opened for this part",
+            "title": "Search Url",
+            "type": "string"
+          },
+          "searched_at": {
+            "format": "date-time",
+            "title": "Searched At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_id",
+          "category",
+          "brand",
+          "model",
+          "found",
+          "searched_at",
+          "price",
+          "in_stock",
+          "offer_url",
+          "search_url"
+        ],
+        "title": "RunReportItem",
         "type": "object"
       },
       "RunRequestIn": {
@@ -2068,6 +2194,54 @@
           }
         ],
         "summary": "Get Parser Run",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/parsers/runs/{run_id}/report": {
+      "get": {
+        "description": "Parts the run searched for in the store: found (price, product link) or not (search link).",
+        "operationId": "get_parser_run_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserRunReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Parser Run Report",
         "tags": [
           "admin"
         ]
