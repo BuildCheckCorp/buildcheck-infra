@@ -51,6 +51,8 @@ parsers/
   scheduler.py       ParserScheduler: daily job + queue of requested runs
   run.py             command-line entry point for a manual run
   dns/ citilink/ ozon/   one module per store
+  dns/catalog_import.py  new components from DNS listings -> seed/dns_catalog.json or the
+                         database (admin run, trigger "catalog"); specs: dns/specs.py
 seed/                demo catalogue (JSON), reference builds, idempotent loader
 alembic/             migrations
 tests/               pytest (real PostgreSQL), HTML fixtures for parsers

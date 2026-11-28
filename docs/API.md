@@ -168,6 +168,7 @@ The public page of a build in the web UI is `/b/{share_token}`.
 | POST | `/api/admin/parsers/run` | `{store: "dns" \| "citilink" \| "ozon" \| null}` → `202` + queued runs (`null` = all stores); `409` when an update is already queued or running |
 | GET | `/api/admin/parsers/runs` | run journal; filters `store`, `status`; pagination |
 | GET | `/api/admin/parsers/runs/{id}` | one run with its errors (message, URL, time) |
+| POST | `/api/admin/catalog/import` | `202` → queued run (`store: "dns"`, `trigger: "catalog"`): new components from DNS into the catalogue; result in the run journal; `409` while a DNS run is queued or running |
 | POST | `/api/admin/prices/import` | multipart `store` + `file` (CSV or YML, ≤ 10 MB) → the import run with its problems (`trigger: "import"`); `413` for a larger file |
 | GET | `/api/admin/rules` | compatibility rules with current and default settings |
 | PATCH | `/api/admin/rules/{code}` | `{enabled?, severity?, params?}`; only parameters the rule declares are accepted |

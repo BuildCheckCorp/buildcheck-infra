@@ -855,7 +855,8 @@
             "enum": [
               "schedule",
               "manual",
-              "import"
+              "import",
+              "catalog"
             ],
             "title": "Trigger",
             "type": "string"
@@ -943,7 +944,8 @@
             "enum": [
               "schedule",
               "manual",
-              "import"
+              "import",
+              "catalog"
             ],
             "title": "Trigger",
             "type": "string"
@@ -1758,6 +1760,33 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/catalog/import": {
+      "post": {
+        "description": "Queue an import of new components from DNS into the catalogue.\n\nThe parser worker walks the DNS listings, adds the products the catalogue does not\nhave with their specs and DNS price, and records a run with trigger \"catalog\" in the\njournal (added count, skipped products with the reason). Takes about an hour or two.",
+        "operationId": "import_catalog",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Catalog",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/parsers/run": {
       "post": {
         "description": "Queue a price update for one store or all stores; the parser worker executes it.",
