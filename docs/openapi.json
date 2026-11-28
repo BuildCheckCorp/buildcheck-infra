@@ -307,6 +307,20 @@
         "title": "CategoryOut",
         "type": "object"
       },
+      "ClearedOut": {
+        "description": "How many entries a \"clear the list\" request removed.",
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "ClearedOut",
+        "type": "object"
+      },
       "CompatOut": {
         "properties": {
           "compatible": {
@@ -2247,7 +2261,92 @@
         ]
       }
     },
+    "/api/admin/parsers/searches": {
+      "delete": {
+        "description": "Forget when each part was searched for (in one store, or in all of them): the next\nruns search every part again, the ones the store did not have included, instead of\nwaiting a week for them. Prices are kept.",
+        "operationId": "clear_search_journal",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "store",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "dns",
+                    "citilink",
+                    "regard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Search Journal",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/parsers/snapshots": {
+      "delete": {
+        "description": "Delete every saved unexpected response.",
+        "operationId": "clear_snapshots",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Snapshots",
+        "tags": [
+          "admin"
+        ]
+      },
       "get": {
         "description": "Unexpected store responses (429, captcha, anti-bot page, HTTP error, unparsable page),\nthe most recently seen first. The same problem is saved once; `count` says how often it\noccurred. Empty when snapshots are turned off (PARSER_SNAPSHOT_DIR).",
         "operationId": "list_snapshots",
