@@ -81,7 +81,9 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default) |
 | `PARSER_DELAY_SECONDS` | `3` | minimum pause between requests to one site |
 | `PARSER_MAX_PAGES_PER_RUN` | `100` | page budget of one store update |
-| `PARSER_USE_BROWSER` | `true` | render pages in headless Chromium |
+| `PARSER_USE_BROWSER` | `true` | render JS-driven stores in a browser (Obscura); off = plain HTTP |
+| `PARSER_OBSCURA_PATH` | `obscura` | Obscura binary the parser starts for each run (shipped in the image) |
+| `PARSER_CDP_URL` | empty | connect to an already running Obscura over CDP instead of starting one |
 | `PARSER_USER_AGENT` | empty | override the User-Agent |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | `4` / `0` / `Europe/Moscow` | daily price update time |
 | `SERVER_NAME` | `localhost` | name in the self-signed certificate |
@@ -168,8 +170,8 @@ that lives only on the same disk does not protect against losing the server.
 
 ## Deployment on a Linux VPS (Russia)
 
-Tested layout: Ubuntu 22.04/24.04 or Debian 12, 2 vCPU, 4 GB RAM, 20 GB disk (Chromium
-in the parser worker is the main memory consumer). Personal data (e-mail addresses) is
+Tested layout: Ubuntu 22.04/24.04 or Debian 12, 2 vCPU, 4 GB RAM, 20 GB disk (the Obscura
+browser in the parser worker is the main memory consumer). Personal data (e-mail addresses) is
 stored in PostgreSQL on this server, so pick a provider with data centres in Russia
 (152-FZ localisation requirement).
 

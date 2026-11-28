@@ -43,7 +43,9 @@ app/
   api/               routers: health, auth, catalog, configurator, builds, admin; deps.py
 parsers/
   base.py            BaseParser: fetch -> parse -> normalize -> save, run journal
-  http.py            Fetcher: robots.txt, rate limit, headless Chromium
+  http.py            Fetcher: robots.txt, rate limit, browser pages via Obscura (CDP)
+  obscura.py         starts / stops Obscura for a parser run
+  stealth.py         playwright-stealth evasions installed in the browser context
   normalizer.py      MPN / price normalization, matching products across stores
   registry.py        store code -> parser class
   scheduler.py       ParserScheduler: daily job + queue of requested runs
@@ -184,7 +186,7 @@ engine on them and asserts both exact equality per build and the acceptance metr
 BaseParser.run()
   for each start URL (up to PARSER_MAX_PAGES_PER_RUN):
       fetch      -> Fetcher: robots.txt (optional), 1 request / PARSER_DELAY_SECONDS per host,
-                    plain HTTP or headless Chromium; an anti-bot page raises ParserBlocked
+                    plain HTTP or Obscura + stealth evasions; an anti-bot page raises ParserBlocked
       parse      -> store module: HTML -> list[RawOffer]            (no network, no DB)
       normalize  -> Normalizer: price, match with a catalogue component by MPN,
                     fallback brand + model; Ozon adds "new, in stock, trusted seller"

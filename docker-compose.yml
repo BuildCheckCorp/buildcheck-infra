@@ -19,6 +19,8 @@ x-backend-env: &backend-env
   PARSER_DELAY_SECONDS: ${PARSER_DELAY_SECONDS:-3}
   PARSER_MAX_PAGES_PER_RUN: ${PARSER_MAX_PAGES_PER_RUN:-100}
   PARSER_USE_BROWSER: ${PARSER_USE_BROWSER:-true}
+  PARSER_CDP_URL: ${PARSER_CDP_URL:-}
+  PARSER_OBSCURA_PATH: ${PARSER_OBSCURA_PATH:-obscura}
   PARSER_SCHEDULE_HOUR: ${PARSER_SCHEDULE_HOUR:-4}
   PARSER_SCHEDULE_MINUTE: ${PARSER_SCHEDULE_MINUTE:-0}
   PARSER_TIMEZONE: ${PARSER_TIMEZONE:-Europe/Moscow}
@@ -61,8 +63,6 @@ services:
     restart: unless-stopped
     command: ["parser-worker"]
     environment: *backend-env
-    # Chromium needs more shared memory than the 64 MB Docker default.
-    shm_size: 1gb
     depends_on:
       backend:
         condition: service_healthy
