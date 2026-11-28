@@ -99,10 +99,15 @@ package "Парсеры (parsers)" as P {
     +save(offer): Offer
     +run(run, trigger): ParserRun
     +stale_components(): list[Component]
+    +looks_rate_limited(status, html, final_url): bool
   }
-  class DnsParser
+  class DnsParser {
+    +category_urls(): list[str]
+    +normalize(raw): NormalizedOffer
+  }
   class CitilinkParser
   class RegardParser {
+    +normalize(raw): NormalizedOffer
     +empty_page_is_error(url): bool
   }
   class FeedImporter {

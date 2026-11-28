@@ -55,12 +55,15 @@ classDiagram
         +run(run: ParserRun | None, trigger: str) ParserRun
         +next_page_url(html: str, url: str) str | None
         +looks_blocked(status: int, html: str) bool
+        +looks_rate_limited(status: int, html: str, final_url: str) bool
         +empty_page_is_error(url: str) bool
         +stale_components() list~Component~
     }
     class DnsParser {
         +start_urls() list~str~
+        +category_urls() list~str~
         +parse(html: str, url: str) list~RawOffer~
+        +normalize(raw: RawOffer) NormalizedOffer
         +next_page_url(html: str, url: str) str | None
     }
     class CitilinkParser {
@@ -72,6 +75,7 @@ classDiagram
     class RegardParser {
         +start_urls() list~str~
         +parse(html: str, url: str) list~RawOffer~
+        +normalize(raw: RawOffer) NormalizedOffer
         +empty_page_is_error(url: str) bool
     }
     class FeedImporter {
@@ -226,6 +230,13 @@ classDiagram
   Оставлен полный обязательный состав с минимальным числом примеров; позже добавлен
   `FeedImporter` (импорт цен) — 19 классов. Третий магазин Ozon заменён на Регард
   (`RegardParser`), модель доверенных продавцов Ozon удалена вместе с ним.
+- `normalize` у `DnsParser` и `RegardParser` переопределён для товаров без цены: карточка
+  «Нет в наличии» (или архивный товар Регарда) оставляет последнюю реальную цену детали
+  с отметкой «нет в наличии». `looks_rate_limited` распознаёт «слишком много запросов»
+  и в виде страницы с капчей (Ситилинк, `/waf/captcha`): такая страница ставит парсер
+  на паузу и повторяется, как ответ HTTP 429.
+- Импорт каталога из DNS (`parsers/dns/catalog_import.py`, класс `CatalogCollector`) не
+  наследует `BaseParser` и на диаграмме не показан.
 
 ## Как перерисовать
 
