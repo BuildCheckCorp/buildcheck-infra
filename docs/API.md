@@ -24,7 +24,7 @@ cd ../buildcheck-frontend && npm run gen:api
   users' builds), `409` conflict, `422` invalid data (validation errors also carry an
   `errors` array with field locations).
 - **Identifiers**: categories `cpu, motherboard, ram, gpu, psu, case, cooler, storage`;
-  stores `dns, citilink, ozon`.
+  stores `dns, citilink, regard`.
 - **Items**: a build is sent as `{"items": [{"component_id": 12, "qty": 1}, ...]}`
   (`qty` 1–8, duplicates are merged, up to 30 lines).
 
@@ -87,9 +87,9 @@ Component:
   "specs": {"socket": "AM5", "tdp": 120, "mem_type": ["DDR5"], "igpu": true},
   "offers": [
     {"store": "dns", "price": 38999.0, "in_stock": true, "url": "https://…",
-     "seller": null, "is_demo": true, "updated_at": "2026-11-27T01:00:00Z"}
+     "is_demo": true, "updated_at": "2026-11-27T01:00:00Z"}
   ],
-  "min_price": 38250.0, "min_price_store": "ozon"
+  "min_price": 38250.0, "min_price_store": "regard"
 }
 ```
 
@@ -165,16 +165,13 @@ The public page of a build in the web UI is `/b/{share_token}`.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/admin/parsers/status` | per store: number of offers, demo offers, last real price update, last and active run |
-| POST | `/api/admin/parsers/run` | `{store: "dns" \| "citilink" \| "ozon" \| null}` → `202` + queued runs (`null` = all stores); `409` when an update is already queued or running |
+| POST | `/api/admin/parsers/run` | `{store: "dns" \| "citilink" \| "regard" \| null}` → `202` + queued runs (`null` = all stores); `409` when an update is already queued or running |
 | GET | `/api/admin/parsers/runs` | run journal; filters `store`, `status`; pagination |
 | GET | `/api/admin/parsers/runs/{id}` | one run with its errors (message, URL, time) |
 | POST | `/api/admin/catalog/import` | `202` → queued run (`store: "dns"`, `trigger: "catalog"`): new components from DNS into the catalogue; result in the run journal; `409` while a DNS run is queued or running |
 | POST | `/api/admin/prices/import` | multipart `store` + `file` (CSV or YML, ≤ 10 MB) → the import run with its problems (`trigger: "import"`); `413` for a larger file |
 | GET | `/api/admin/rules` | compatibility rules with current and default settings |
 | PATCH | `/api/admin/rules/{code}` | `{enabled?, severity?, params?}`; only parameters the rule declares are accepted |
-| GET | `/api/admin/trusted-sellers` | trusted Ozon sellers |
-| POST | `/api/admin/trusted-sellers` | `{name}` → `201` |
-| DELETE | `/api/admin/trusted-sellers/{id}` | `204` |
 
 Run statuses: `queued` → `running` → `success` (no errors) / `partial` (some offers
 saved, some errors) / `failed` (nothing saved: blocked, network down, layout changed).

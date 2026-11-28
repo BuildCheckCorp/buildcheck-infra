@@ -48,7 +48,7 @@
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -397,7 +397,7 @@
                 "enum": [
                   "dns",
                   "citilink",
-                  "ozon"
+                  "regard"
                 ],
                 "type": "string"
               },
@@ -704,22 +704,11 @@
             "title": "Price",
             "type": "number"
           },
-          "seller": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seller"
-          },
           "store": {
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -846,7 +835,7 @@
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -935,7 +924,7 @@
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -1075,7 +1064,7 @@
                 "enum": [
                   "dns",
                   "citilink",
-                  "ozon"
+                  "regard"
                 ],
                 "type": "string"
               },
@@ -1432,7 +1421,7 @@
                 "enum": [
                   "dns",
                   "citilink",
-                  "ozon"
+                  "regard"
                 ],
                 "type": "string"
               },
@@ -1574,7 +1563,7 @@
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -1610,7 +1599,7 @@
             "enum": [
               "dns",
               "citilink",
-              "ozon"
+              "regard"
             ],
             "title": "Store",
             "type": "string"
@@ -1629,45 +1618,6 @@
           "complete"
         ],
         "title": "StoreTotal",
-        "type": "object"
-      },
-      "TrustedSellerIn": {
-        "properties": {
-          "name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "TrustedSellerIn",
-        "type": "object"
-      },
-      "TrustedSellerOut": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "created_at"
-        ],
-        "title": "TrustedSellerOut",
         "type": "object"
       },
       "UserOut": {
@@ -1754,7 +1704,7 @@
     }
   },
   "info": {
-    "description": "PC configurator: compatibility checks and price comparison (DNS, Citilink, Ozon).",
+    "description": "PC configurator: compatibility checks and price comparison (DNS, Citilink, Regard).",
     "title": "BuildCheck API",
     "version": "0.1.0"
   },
@@ -1852,7 +1802,7 @@
                   "enum": [
                     "dns",
                     "citilink",
-                    "ozon"
+                    "regard"
                   ],
                   "type": "string"
                 },
@@ -2153,120 +2103,6 @@
           }
         ],
         "summary": "Update Rule",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/trusted-sellers": {
-      "get": {
-        "operationId": "list_trusted_sellers",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TrustedSellerOut"
-                  },
-                  "title": "Response List Trusted Sellers",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Trusted Sellers",
-        "tags": [
-          "admin"
-        ]
-      },
-      "post": {
-        "operationId": "add_trusted_seller",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrustedSellerIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrustedSellerOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Trusted Seller",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/trusted-sellers/{seller_id}": {
-      "delete": {
-        "operationId": "remove_trusted_seller",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "seller_id",
-            "required": true,
-            "schema": {
-              "title": "Seller Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Trusted Seller",
         "tags": [
           "admin"
         ]

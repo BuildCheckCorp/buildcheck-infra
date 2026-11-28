@@ -1,7 +1,7 @@
 # buildcheck-infra
 
 Infrastructure of **BuildCheck** — a PC configurator for the Russian market that checks
-part compatibility and compares prices from DNS, Citilink and Ozon.
+part compatibility and compares prices from DNS, Citilink and Regard.
 
 This repository holds what ties the system together: the Docker Compose stack, nginx,
 backups, end-to-end tests and the project-wide documentation.
@@ -78,7 +78,7 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev values | administrator created on first start — **must be changed** |
 | `CORS_ORIGINS` | `https://localhost,http://localhost:5173,app://buildcheck` | origins allowed to call the API (`app://buildcheck` is the desktop client) |
 | `SEED_ON_START` | `true` | load the demo catalogue (never overwrites real prices) |
-| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default) |
+| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default: they close search pages, e.g. Regard `Disallow: *?search=*`) |
 | `PARSER_DELAY_SECONDS` | `3` | minimum pause between requests to one site |
 | `PARSER_MAX_PAGES_PER_RUN` | `100` | page budget of one store update |
 | `PARSER_USE_BROWSER` | `true` | render JS-driven stores in a browser (Obscura); off = plain HTTP |
@@ -119,10 +119,10 @@ administrator can start an update for all stores or one store from the admin pan
 From the command line:
 
 ```bash
-docker compose exec parser-worker python -m parsers.run citilink   # or dns, ozon, all
+docker compose exec parser-worker python -m parsers.run citilink   # or dns, regard, all
 ```
 
-**Prices from a file.** DNS and Ozon refuse automated clients, so their real prices can
+**Prices from a file.** DNS refuses automated clients, so its real prices can
 only come from a price list received legitimately (from the store, a licensed data
 provider, or typed by hand). Upload it in **Админка → Обновление цен → Загрузка цен из
 файла**, or from the command line:
@@ -134,10 +134,12 @@ docker compose exec parser-worker python -m parsers.feed dns /tmp/prices.csv
 
 Accepted: a YML feed (`<offer>` with `vendorCode`, `price`, `url`, `available`) or a CSV
 with a header row — columns `артикул`/`mpn`, `бренд`, `модель`, `название`, `цена`
-(required), `наличие`, `ссылка`, `продавец`. Example:
+(required), `наличие`, `ссылка`, `состояние` (English names `mpn`, `brand`, `model`,
+`title`, `price`, `in_stock`, `url`, `condition` work too). Example:
 `buildcheck-backend/seed/examples/price-import-example.csv`. Rows are matched with the
-catalogue by part number, then by brand + model; for Ozon only new items from trusted
-sellers are accepted. Every unusable row is listed in the run journal.
+catalogue by part number, then by brand + model; only new items are accepted (a used or
+markdown item is skipped as «товар не новый», as for every store). Every unusable row is
+listed in the run journal.
 
 A failure of one store's parser does not affect the others; the site keeps showing the
 last saved prices. The status of each parser's last run is in the admin panel

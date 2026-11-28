@@ -11,7 +11,7 @@ flowchart LR
         backend --> pg[(PostgreSQL 16)]
         worker[parser-worker<br/>APScheduler + parsers] --> pg
     end
-    worker -- "1 request / 3 s" --> stores[(DNS · Citilink · Ozon)]
+    worker -- "1 request / 3 s" --> stores[(DNS · Citilink · Regard)]
 ```
 
 | Container | Image | Role |
@@ -50,7 +50,7 @@ parsers/
   registry.py        store code -> parser class
   scheduler.py       ParserScheduler: daily job + queue of requested runs
   run.py             command-line entry point for a manual run
-  dns/ citilink/ ozon/   one module per store
+  dns/ citilink/ regard/ one module per store (regard: plain HTTP, Next.js __NEXT_DATA__ state)
   dns/catalog_import.py  new components from DNS listings -> seed/dns_catalog.json or the
                          database (admin run, trigger "catalog"); specs: dns/specs.py
 seed/                demo catalogue (JSON), reference builds, idempotent loader
@@ -78,13 +78,12 @@ erDiagram
     refresh_tokens { int id PK  int user_id FK  string jti UK  timestamptz expires_at  timestamptz revoked_at }
     categories { string code PK  string name  int sort_order }
     components { int id PK  string category FK  string brand  string model  string mpn  string mpn_normalized UK  jsonb specs  bool is_demo }
-    offers { int id PK  int component_id FK  string store  numeric price  bool in_stock  string url  string seller  bool is_demo  timestamptz updated_at }
+    offers { int id PK  int component_id FK  string store  numeric price  bool in_stock  string url  bool is_demo  timestamptz updated_at }
     builds { int id PK  int user_id FK  string name  string share_token UK  timestamptz created_at  timestamptz updated_at }
     build_items { int id PK  int build_id FK  int component_id FK  int qty }
     compat_rules { int id PK  string code UK  text description  string severity  bool enabled  jsonb params }
     parser_runs { int id PK  string store  string trigger  string status  timestamptz started_at  timestamptz finished_at  int items_processed  int errors_count }
     parser_errors { int id PK  int run_id FK  text message  string url  timestamptz created_at }
-    trusted_sellers { int id PK  string name UK  string name_normalized UK }
 ```
 
 Notes:
@@ -176,7 +175,7 @@ engine on them and asserts both exact equality per build and the acceptance metr
 - `PriceService.calculate` returns, for a set of parts: every store's offer per part, the
   cheapest in-stock offer per part, a total per store (with the number of missing parts)
   and the cheapest total mixing stores.
-- Ozon offers are shown only when the seller is in `trusted_sellers`.
+- Demo offers (`is_demo`) are never shown; every real offer of the three stores is.
 - `RecommendationService.recommend` takes the current build and a category, checks every
   candidate of that category as a *replacement* with the engine, and returns compatible
   parts first, cheapest first, with the reasons for incompatible ones. It is rule-based;
@@ -191,7 +190,8 @@ BaseParser.run()
                     plain HTTP or Obscura + stealth evasions; an anti-bot page raises ParserBlocked
       parse      -> store module: HTML -> list[RawOffer]            (no network, no DB)
       normalize  -> Normalizer: price, match with a catalogue component by MPN,
-                    fallback brand + model; Ozon adds "new, in stock, trusted seller"
+                    fallback brand + model; a used / markdown item is skipped
+                    ("товар не новый") for every store and for file imports
       save       -> upsert offers(component, store), is_demo = false
   every problem  -> parser_errors; status = success | partial | failed
 ```
@@ -208,7 +208,14 @@ BaseParser.run()
 - **Isolation**: each store runs separately; `ParserScheduler.execute` catches everything,
   so one failing parser cannot stop the others. Runs left "running" by a restart are
   closed as failed on the next start.
-- **What is stored**: price, availability, link, seller (Ozon). Descriptions and images
+- **Regard** (`parsers/regard/parser.py`, `needs_browser = False`): one search
+  `https://www.regard.ru/catalog?search=<brand model>` per catalogue component, stalest
+  prices first; products come from `props.initialState.listing.data[*].pages[*].data`
+  (`title`, `vendor`, `vendorcode` split into part numbers by `vendor_codes()`, `price`,
+  `show_flag` = 1 in stock). Products without a price (archived) and "уценка" / "б/у"
+  titles are skipped; an empty search is not an error. Regard answers HTTP 429 when asked
+  too often; the parser pauses and slows down.
+- **What is stored**: price, availability, link. Descriptions and images
   are never collected.
 - **No evasion**: no captcha solving, no stealth patches, no proxies. A blocked store is a
   failed run in the journal and keeps its last saved prices.

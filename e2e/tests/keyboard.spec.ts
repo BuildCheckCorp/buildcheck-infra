@@ -193,11 +193,13 @@ test("login, account menu and logout with the keyboard only", async ({ page }) =
   await expect(page.getByTestId("admin-tab-rules")).toBeFocused();
   await expect(page.getByTestId("admin-rules")).toBeVisible();
   await expect(page.getByTestId("admin-tab-rules")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Home");
+  await expect(page.getByTestId("admin-tab-prices")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByTestId("admin-tab-sellers")).toBeFocused();
+  await expect(page.getByTestId("admin-tab-rules")).toBeFocused();
+  // arrows wrap around: right from the last tab is the first one, left from the first is the last
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("admin-tab-prices")).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByTestId("admin-tab-rules")).toBeFocused();
   await expect(page.getByTestId("admin-rules")).toBeVisible();

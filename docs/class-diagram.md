@@ -8,7 +8,7 @@
 
 Компактная версия для Word (альбомный лист A4): исходник PlantUML
 [class-diagram-word.puml](class-diagram-word.puml), картинка [class-diagram-word.png](class-diagram-word.png).
-Те же 20 классов и связи, но у методов только имена параметров, а у крупных классов
+Те же 19 классов и связи, но у методов только имена параметров, а у крупных классов
 показаны основные методы и поля. Перерисовать:
 
 ```bash
@@ -69,10 +69,10 @@ classDiagram
         +parse(html: str, url: str) list~RawOffer~
         +next_page_url(html: str, url: str) str | None
     }
-    class OzonParser {
+    class RegardParser {
         +start_urls() list~str~
         +parse(html: str, url: str) list~RawOffer~
-        +normalize(raw: RawOffer) NormalizedOffer
+        +empty_page_is_error(url: str) bool
     }
     class FeedImporter {
         +start_urls() list~str~
@@ -115,7 +115,6 @@ classDiagram
         +calculate(items: list[tuple[Component, int]]) PricingOut
         +best_offer(component: Component) Offer | None
         +visible_offers(component: Component) list~Offer~
-        +trusted_sellers() set~str~
     }
     class RecommendationService {
         +recommend(request: RecommendationIn, build: list[tuple[Component, int]]) RecommendationOut
@@ -155,14 +154,8 @@ classDiagram
         +price: Decimal
         +in_stock: bool
         +url: str
-        +seller: str | None
         +is_demo: bool
         +updated_at: datetime
-    }
-    class TrustedSeller {
-        +id: int
-        +name: str
-        +name_normalized: str
     }
     class Build {
         +id: int
@@ -177,7 +170,7 @@ classDiagram
     BaseRule <|-- PsuWattageRule : правило
     BaseParser <|-- DnsParser : магазин DNS
     BaseParser <|-- CitilinkParser : магазин Ситилинк
-    BaseParser <|-- OzonParser : магазин Ozon
+    BaseParser <|-- RegardParser : магазин Регард
     BaseParser <|-- FeedImporter : импорт файла цен
 
     %% ----- зависимости и ассоциации -----
@@ -191,8 +184,6 @@ classDiagram
     BaseParser ..> Offer : сохраняет цены
     Normalizer ..> Component : ищет по MPN, затем по бренду и модели
     PriceService ..> Offer : читает цены (без демо)
-    PriceService ..> TrustedSeller : фильтрует продавцов Ozon
-    OzonParser ..> TrustedSeller : берёт только доверенных
     BuildService ..> Build : создаёт и изменяет
     UserService ..> User : создаёт и проверяет
     User "1" *-- "0..*" Build : владеет сборками
@@ -205,9 +196,9 @@ classDiagram
 | Группа | Классы | Файлы |
 |---|---|---|
 | Движок совместимости | `CompatEngine`, `BaseRule` и два примера правил из 25: `CpuMotherboardSocketRule` (сокет процессора и платы), `PsuWattageRule` (мощность блока питания) | `app/compat/engine.py`, `app/compat/base.py`, `app/compat/rules/platform.py`, `app/compat/rules/power.py` |
-| Парсеры | `BaseParser` (конвейер fetch → parse → normalize → save), `DnsParser`, `CitilinkParser`, `OzonParser`, `FeedImporter` (импорт цен из CSV/YML через админку), `Normalizer`, `ParserScheduler` | `parsers/base.py`, `parsers/dns/parser.py`, `parsers/citilink/parser.py`, `parsers/ozon/parser.py`, `parsers/feed.py`, `parsers/normalizer.py`, `parsers/scheduler.py` |
+| Парсеры | `BaseParser` (конвейер fetch → parse → normalize → save), `DnsParser`, `CitilinkParser`, `RegardParser` (поиск по каталогу regard.ru обычным HTTP, данные из `__NEXT_DATA__`), `FeedImporter` (импорт цен из CSV/YML через админку), `Normalizer` (в том числе отсев уценённых и б/у товаров для всех магазинов), `ParserScheduler` | `parsers/base.py`, `parsers/dns/parser.py`, `parsers/citilink/parser.py`, `parsers/regard/parser.py`, `parsers/feed.py`, `parsers/normalizer.py`, `parsers/scheduler.py` |
 | Сервисы | `BuildService` (сборки), `PriceService` (цены), `RecommendationService` (рекомендации), `UserService` (пользователи) | `app/services/builds.py`, `prices.py`, `recommendations.py`, `users.py` |
-| ORM-модели | `User`, `Component`, `Offer` (`is_demo` — демо-цена, пользователю не показывается), `Build`, `TrustedSeller` | `app/models/user.py`, `catalog.py`, `build.py`, `parsing.py` |
+| ORM-модели | `User`, `Component`, `Offer` (`is_demo` — демо-цена, пользователю не показывается), `Build` | `app/models/user.py`, `catalog.py`, `build.py` |
 
 Условные обозначения:
 
@@ -232,8 +223,9 @@ classDiagram
 - В задании диаграмма ограничена 10–15 классами, но перечисленный там же обязательный
   состав (движок, базовое правило с примерами, четыре класса парсеров, нормализатор,
   планировщик, четыре сервиса, четыре модели) даёт 18 классов при двух примерах правил.
-  Оставлен полный обязательный состав с минимальным числом примеров; позже добавлены
-  `FeedImporter` (импорт цен) и `TrustedSeller` (доверенные продавцы Ozon) — 20 классов.
+  Оставлен полный обязательный состав с минимальным числом примеров; позже добавлен
+  `FeedImporter` (импорт цен) — 19 классов. Третий магазин Ozon заменён на Регард
+  (`RegardParser`), модель доверенных продавцов Ozon удалена вместе с ним.
 
 ## Как перерисовать
 
