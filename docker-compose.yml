@@ -24,6 +24,8 @@ x-backend-env: &backend-env
   PARSER_SCHEDULE_HOUR: ${PARSER_SCHEDULE_HOUR:-4}
   PARSER_SCHEDULE_MINUTE: ${PARSER_SCHEDULE_MINUTE:-0}
   PARSER_TIMEZONE: ${PARSER_TIMEZONE:-Europe/Moscow}
+  # Unexpected store responses saved as HTML (admin panel → «Неожиданные ответы магазинов»).
+  PARSER_SNAPSHOT_DIR: ${PARSER_SNAPSHOT_DIR:-/data/snapshots}
 
 services:
   postgres:
@@ -48,6 +50,8 @@ services:
     restart: unless-stopped
     command: ["api"]
     environment: *backend-env
+    volumes:
+      - parser_snapshots:/data/snapshots
     depends_on:
       postgres:
         condition: service_healthy
@@ -63,6 +67,8 @@ services:
     restart: unless-stopped
     command: ["parser-worker"]
     environment: *backend-env
+    volumes:
+      - parser_snapshots:/data/snapshots
     depends_on:
       backend:
         condition: service_healthy
@@ -115,4 +121,5 @@ services:
 volumes:
   pgdata:
   certs:
+  parser_snapshots:
   e2e_node_modules:

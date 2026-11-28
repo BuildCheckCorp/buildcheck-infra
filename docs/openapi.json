@@ -1490,6 +1490,137 @@
         "title": "SharedBuildOut",
         "type": "object"
       },
+      "SnapshotOut": {
+        "description": "An unexpected store response saved as an HTML file (one per kind of problem).",
+        "properties": {
+          "count": {
+            "description": "How many times the same problem occurred",
+            "title": "Count",
+            "type": "integer"
+          },
+          "final_url": {
+            "description": "Address after redirects",
+            "title": "Final Url",
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "rate_limit",
+              "blocked",
+              "http_error",
+              "parse_error",
+              "empty"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "last_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Id"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run in which it was first seen",
+            "title": "Run Id"
+          },
+          "size": {
+            "description": "Size of the saved file, bytes",
+            "title": "Size",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HTTP status of the response",
+            "title": "Status"
+          },
+          "store": {
+            "enum": [
+              "dns",
+              "citilink",
+              "regard"
+            ],
+            "title": "Store",
+            "type": "string"
+          },
+          "title": {
+            "description": "<title> of the page",
+            "title": "Title",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "Address the parser requested",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "store",
+          "kind",
+          "kind_label",
+          "status",
+          "url",
+          "final_url",
+          "message",
+          "title",
+          "first_seen",
+          "last_seen",
+          "count",
+          "run_id",
+          "last_run_id",
+          "size",
+          "truncated"
+        ],
+        "title": "SnapshotOut",
+        "type": "object"
+      },
       "SpecFacet": {
         "properties": {
           "key": {
@@ -1937,6 +2068,122 @@
           }
         ],
         "summary": "Get Parser Run",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/parsers/snapshots": {
+      "get": {
+        "description": "Unexpected store responses (429, captcha, anti-bot page, HTTP error, unparsable page),\nthe most recently seen first. The same problem is saved once; `count` says how often it\noccurred. Empty when snapshots are turned off (PARSER_SNAPSHOT_DIR).",
+        "operationId": "list_snapshots",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotOut"
+                  },
+                  "title": "Response List Snapshots",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Snapshots",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/parsers/snapshots/{snapshot_id}": {
+      "delete": {
+        "description": "Delete a snapshot; the next occurrence of the same problem is saved again.",
+        "operationId": "delete_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Snapshot",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/parsers/snapshots/{snapshot_id}/html": {
+      "get": {
+        "description": "The saved page, as a file to download (never rendered on this site).",
+        "operationId": "download_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {}
+            },
+            "description": "The page as the store sent it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download Snapshot",
         "tags": [
           "admin"
         ]
