@@ -77,7 +77,7 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `SEED_ON_START` | `true` | load the demo catalogue (never overwrites real prices) |
 | `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default: they close search pages, e.g. Regard `Disallow: *?search=*`) |
 | `PARSER_DELAY_SECONDS` | `3` | minimum pause between requests to one site |
-| `PARSER_MAX_PAGES_PER_RUN` | `100` | page budget of one store update |
+| `PARSER_MAX_PAGES_PER_RUN` | `0` | page budget of one store update; `0` = no limit (every night the whole catalogue is priced) |
 | `PARSER_USE_BROWSER` | `true` | render JS-driven stores in a browser (Obscura); off = plain HTTP |
 | `PARSER_OBSCURA_PATH` | `obscura` | Obscura binary the parser starts for each run (shipped in the image) |
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura over CDP instead of starting one |
