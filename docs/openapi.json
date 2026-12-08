@@ -534,6 +534,14 @@
       },
       "FacetsOut": {
         "properties": {
+          "brand_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Matching components per brand, other filters applied",
+            "title": "Brand Counts",
+            "type": "object"
+          },
           "brands": {
             "items": {
               "type": "string"
@@ -573,6 +581,7 @@
         },
         "required": [
           "brands",
+          "brand_counts",
           "price_min",
           "price_max",
           "specs"
@@ -1763,6 +1772,14 @@
       },
       "SpecFacet": {
         "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Matching components per value, other filters applied",
+            "title": "Counts",
+            "type": "object"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -1782,7 +1799,8 @@
         "required": [
           "key",
           "label",
-          "values"
+          "values",
+          "counts"
         ],
         "title": "SpecFacet",
         "type": "object"
@@ -3558,7 +3576,7 @@
     },
     "/api/components/facets": {
       "get": {
-        "description": "Values available for the catalogue filters.",
+        "description": "Values available for the catalogue filters.\n\nTakes the same filters as `/components`; the counts reflect them (each group ignores its own\nselection), the values and the price range do not.",
         "operationId": "component_facets",
         "parameters": [
           {
@@ -3585,6 +3603,109 @@
                 }
               ],
               "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Repeatable",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable",
+              "title": "Brand"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_stock",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "In Stock",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Same format as in /components",
+            "in": "query",
+            "name": "spec",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same format as in /components",
+              "title": "Spec"
             }
           }
         ],
