@@ -16,10 +16,10 @@ backups, end-to-end tests and the project-wide documentation.
 ## Contents
 
 ```
-docker-compose.yml        postgres, backend, parser-worker, nginx (+ e2e profile)
+docker-compose.yml        postgres, backup, backend, parser-worker, nginx (+ e2e profile)
 nginx/nginx.conf          static frontend, /api proxy, HTTP -> HTTPS, security headers
 nginx/10-selfsigned-cert.sh   creates a development certificate on first start
-backup.sh                 pg_dump with 7-day rotation
+backup.sh                 pg_dump with 7-day rotation, run daily by the backup service
 e2e/                      Playwright end-to-end tests
 docs/openapi.json         API contract exported from the backend (frontend types are generated from it)
 docs/screenshots/         screenshots of the UI
@@ -83,6 +83,7 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura over CDP instead of starting one |
 | `PARSER_USER_AGENT` | empty | override the User-Agent |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | `4` / `0` / `Europe/Moscow` | daily price update time |
+| `BACKUP_TIME` / `BACKUP_TZ` / `BACKUP_RETENTION_DAYS` | `03:30` / `Europe/Moscow` / `7` | daily database dump (see [Backups](#backups)) |
 | `SERVER_NAME` | `localhost` | name in the self-signed certificate |
 | `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | published ports |
 
@@ -144,25 +145,40 @@ last saved prices. The status of each parser's last run is in the admin panel
 
 ## Backups
 
-`backup.sh` dumps the database into `./backups/buildcheck-<timestamp>.sql.gz` and deletes
-dumps older than 7 days (`BACKUP_DIR` and `RETENTION_DAYS` can override both).
+The `backup` service of the compose stack (image `postgres:16-alpine`, started by
+`docker compose up` with everything else) runs `backup.sh daily`: every day at 03:30
+Moscow time it dumps the database into `./backups/buildcheck-<timestamp>.sql.gz` (plain SQL,
+gzip) and deletes dumps older than 7 days. No cron is needed, on Linux and on Windows alike.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKUP_TIME` | `03:30` | time of the daily dump (`HH:MM`) |
+| `BACKUP_TZ` | `Europe/Moscow` | time zone of `BACKUP_TIME` |
+| `BACKUP_RETENTION_DAYS` | `7` | dumps older than this are deleted |
+
+A dump is only kept when it is complete (pg_dump's end marker is checked); a failed one is
+reported in the log and the next day's runs as usual.
 
 ```bash
-./backup.sh
+docker compose logs backup                       # "backup ok: ..." / "backup FAILED: ..."
+docker compose exec backup sh /backup/backup.sh  # a dump right now
+./backup.sh                                      # the same from the host (needs docker compose)
 ```
 
-Daily at 03:30 — add to the crontab of a user allowed to run Docker (`crontab -e`):
+On Linux the files written by the service belong to root (mode 600): read them with
+`sudo`, or restore through the service as below.
 
-```cron
-30 3 * * * cd /opt/buildcheck/buildcheck-infra && ./backup.sh >> /var/log/buildcheck-backup.log 2>&1
-```
-
-Restore:
+Restore (the dump drops and recreates the tables; stop the services that write first):
 
 ```bash
-gunzip -c backups/buildcheck-20261127-033000.sql.gz | \
-  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose stop backend parser-worker
+docker compose exec -T backup sh -c \
+  'gunzip -c /backups/buildcheck-20261127-033000.sql.gz | psql'
+docker compose start backend parser-worker
 ```
+
+From the host, without the `backup` service:
+`gunzip -c backups/<file>.sql.gz | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`.
 
 Copy the `backups/` folder off the server regularly (rsync, object storage): a backup
 that lives only on the same disk does not protect against losing the server.
@@ -208,7 +224,7 @@ stored in PostgreSQL on this server, so pick a provider with data centres in Rus
 
    ```bash
    docker compose up --build -d
-   docker compose ps          # all services "healthy"
+   docker compose ps          # all services up; those with a health check "healthy"
    curl -k https://localhost/api/health
    ```
 
@@ -218,9 +234,7 @@ stored in PostgreSQL on this server, so pick a provider with data centres in Rus
    `nginx:/etc/nginx/certs/` and run `docker compose exec nginx nginx -s reload`.
    Renew by cron before the 90 days run out.
 
-6. **Backups** — add the cron line from the section above.
-
-7. **Policy page** — fill in the operator details in the personal-data policy text
+6. **Policy page** — fill in the operator details in the personal-data policy text
    (`buildcheck-frontend`, privacy page) before opening the site to users.
 
 **Update to a new version**
@@ -228,7 +242,7 @@ stored in PostgreSQL on this server, so pick a provider with data centres in Rus
 ```bash
 cd /opt/buildcheck
 for r in buildcheck-backend buildcheck-frontend buildcheck-infra; do git -C $r pull; done
-cd buildcheck-infra && ./backup.sh && docker compose up --build -d
+cd buildcheck-infra && docker compose exec backup sh /backup/backup.sh && docker compose up --build -d
 ```
 
 Database migrations are applied automatically when the backend starts.

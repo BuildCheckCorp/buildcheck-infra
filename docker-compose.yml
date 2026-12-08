@@ -43,6 +43,28 @@ services:
       timeout: 3s
       retries: 30
 
+  # Daily database dump into ./backups (backup.sh daily: BACKUP_TIME every day, dumps older
+  # than BACKUP_RETENTION_DAYS deleted). By hand: docker compose exec backup sh /backup/backup.sh
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup/backup.sh", "daily"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-buildcheck}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-buildcheck}
+      PGDATABASE: ${POSTGRES_DB:-buildcheck}
+      BACKUP_DIR: /backups
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      TZ: ${BACKUP_TZ:-Europe/Moscow}
+    volumes:
+      - ./backup.sh:/backup/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   backend:
     build:
       context: ../buildcheck-backend
