@@ -17,8 +17,11 @@ backups, end-to-end tests and the project-wide documentation.
 
 ```
 docker-compose.yml        postgres, backup, backend, parser-worker, nginx (+ e2e profile)
-nginx/nginx.conf          static frontend, /api proxy, HTTP -> HTTPS, security headers
+nginx/nginx.conf          static frontend, /api proxy, HTTP -> HTTPS
+nginx/locations.conf      locations shared by the HTTPS and the tunnel server
+nginx/security-headers.conf   HSTS, CSP and the other security headers
 nginx/10-selfsigned-cert.sh   creates a development certificate on first start
+certbot-www/              webroot for Let's Encrypt (served at /.well-known/acme-challenge/)
 backup.sh                 pg_dump with 7-day rotation, run daily by the backup service
 e2e/                      Playwright end-to-end tests
 docs/openapi.json         API contract exported from the backend (frontend types are generated from it)
@@ -70,9 +73,11 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | Variable | Default | Meaning |
 |---|---|---|
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `buildcheck` | database credentials |
+| `ENVIRONMENT` | `development` | `production` makes the backend refuse to start while `JWT_SECRET` or `ADMIN_PASSWORD` keep development values |
 | `JWT_SECRET` | dev value | signing key for tokens — **must be changed** |
 | `ACCESS_TOKEN_TTL_MINUTES` / `REFRESH_TOKEN_TTL_DAYS` | `15` / `30` | token lifetimes |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev values | administrator created on first start — **must be changed** |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | `20` | login / registration / refresh attempts per client address per minute (`0` = off) |
 | `CORS_ORIGINS` | `https://localhost,http://localhost:5173,app://buildcheck` | origins allowed to call the API (`app://buildcheck` is the desktop client) |
 | `SEED_ON_START` | `true` | load the demo catalogue (never overwrites real prices) |
 | `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt of the stores (off by default: they close search pages, e.g. Regard `Disallow: *?search=*`) |
@@ -83,9 +88,11 @@ Copy `.env.example` to `.env` and edit. Every variable has a development default
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura over CDP instead of starting one |
 | `PARSER_USER_AGENT` | empty | override the User-Agent |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | `4` / `0` / `Europe/Moscow` | daily price update time |
+| `PARSER_SNAPSHOT_DIR` | `/data/snapshots` | unexpected store responses saved as HTML (volume shared by backend and parser-worker, shown in the admin panel); empty = off |
 | `BACKUP_TIME` / `BACKUP_TZ` / `BACKUP_RETENTION_DAYS` | `03:30` / `Europe/Moscow` / `7` | daily database dump (see [Backups](#backups)) |
 | `SERVER_NAME` | `localhost` | name in the self-signed certificate |
 | `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | published ports |
+| `TUNNEL_PORT` | `8080` | plain HTTP on 127.0.0.1 for a TLS-terminating tunnel (`tuna http 8080`) |
 
 ## Tests
 
@@ -105,14 +112,23 @@ docker compose up --build -d --wait
 docker compose --profile e2e run --rm e2e
 ```
 
-The e2e scenario: register → assemble a build with a conflict → fix it → save → open the
-public link without logging in. The HTML report is written to `e2e/playwright-report/`.
+The e2e scenarios: register → assemble a build with a conflict → fix it → save → open the
+public link without logging in (`build-flow`); the same screens with the keyboard only
+(`keyboard`); configurator load ≤ 4 s and a compatibility check ≤ 1 s (`performance`).
+`screenshots` captures the documentation screenshots and runs only with `SCREENSHOTS=1`.
+The HTML report is written to `e2e/playwright-report/`. The tests register users, so they
+write into the stack's database.
 
 ## Updating prices
 
-The `parser-worker` container updates prices every day at 04:00 Moscow time. An
-administrator can start an update for all stores or one store from the admin panel
-(**Админка → Обновление цен**) and read the run journal with errors there.
+The `parser-worker` container updates prices every day at 04:00 Moscow time. Each run
+searches the whole catalogue in each store, one search per component; the three stores
+run in parallel, and a store that is still busy is not started twice. With 3 s between
+requests a run takes roughly 1–3.5 hours per store (DNS and Citilink render every page
+in a browser); Regard answers HTTP 429 now and then, the parser slows down and its run
+can take up to about 8 hours. An administrator can start an update for all stores or one
+store from the admin panel (**Управление → Обновление цен**) and read the run journal
+with errors there.
 
 From the command line:
 
@@ -120,10 +136,16 @@ From the command line:
 docker compose exec parser-worker python -m parsers.run citilink   # or dns, regard, all
 ```
 
-**Prices from a file.** DNS refuses automated clients, so its real prices can
-only come from a price list received legitimately (from the store, a licensed data
-provider, or typed by hand). Upload it in **Админка → Обновление цен → Загрузка цен из
-файла**, or from the command line:
+**DNS** answers automated clients with an anti-bot challenge; the parser passes it with
+the Obscura browser and its stealth evasions, so DNS prices come with the nightly update
+like the others. If DNS starts blocking it, the run is recorded as failed and the last
+prices stay; then prices can be collected on your own computer with
+`buildcheck-backend/scripts/dns_collect.py` (a visible browser window, see the backend
+README, "DNS prices") and loaded from a file.
+
+**Prices from a file** — the collector's CSV or a price list received legitimately (from
+the store, a licensed data provider, or typed by hand). Upload it in **Управление →
+Обновление цен → Загрузка цен из файла**, or from the command line:
 
 ```bash
 docker compose cp prices.csv parser-worker:/tmp/prices.csv
@@ -140,8 +162,9 @@ markdown item is skipped as «товар не новый», as for every store).
 listed in the run journal.
 
 A failure of one store's parser does not affect the others; the site keeps showing the
-last saved prices. The status of each parser's last run is in the admin panel
-(Парсеры).
+last saved prices. The status of each store's last run is in the admin panel
+(**Управление → Обновление цен → Магазины**); unexpected store responses (429, captcha,
+anti-bot page) are kept there as HTML under «Неожиданные ответы магазинов».
 
 ## Backups
 
