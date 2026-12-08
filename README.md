@@ -22,10 +22,7 @@ nginx/10-selfsigned-cert.sh   creates a development certificate on first start
 backup.sh                 pg_dump with 7-day rotation
 e2e/                      Playwright end-to-end tests
 docs/openapi.json         API contract exported from the backend (frontend types are generated from it)
-docs/API.md               API guide
-docs/architecture.md      components, data model, compatibility rules, parsers
-docs/class-diagram.md     class diagram (+ rendered .svg / .png)
-docs/https-certbot.md     Let's Encrypt for production
+docs/screenshots/         screenshots of the UI
 ```
 
 ## Quick start
@@ -215,7 +212,11 @@ stored in PostgreSQL on this server, so pick a provider with data centres in Rus
    curl -k https://localhost/api/health
    ```
 
-5. **Real certificate** — follow `docs/https-certbot.md`.
+5. **Real certificate** — replace the self-signed certificate with a Let's Encrypt one:
+   run certbot with `--webroot -w /var/www/certbot` (nginx serves `certbot-www/` at
+   `/.well-known/acme-challenge/`), copy `fullchain.pem` and `privkey.pem` into
+   `nginx:/etc/nginx/certs/` and run `docker compose exec nginx nginx -s reload`.
+   Renew by cron before the 90 days run out.
 
 6. **Backups** — add the cron line from the section above.
 
