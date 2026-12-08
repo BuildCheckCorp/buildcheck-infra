@@ -1,0 +1,61 @@
+name: Запрос на изменение
+description: Изменение рамок, сроков или функциональности проекта (таблица 10 «Структуры проекта»)
+title: "[change-request] "
+labels: ["change-request"]
+body:
+  - type: input
+    id: initiator
+    attributes:
+      label: Инициатор
+      description: ФИО участника или заказчика
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Описание изменения
+      description: Что требуется изменить
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Обоснование
+      description: Зачем нужно изменение, какую проблему оно решает
+    validations:
+      required: true
+  - type: checkboxes
+    id: modules
+    attributes:
+      label: Затрагиваемые модули и документы
+      options:
+        - label: Веб-интерфейс (buildcheck-frontend)
+        - label: Серверная часть (buildcheck-backend)
+        - label: Парсеры
+        - label: База данных
+        - label: Настольное приложение (buildcheck-desktop)
+        - label: Документация
+  - type: input
+    id: estimate
+    attributes:
+      label: Оценка трудоёмкости, ч
+      description: Заполняет владелец модуля
+  - type: textarea
+    id: impact
+    attributes:
+      label: Влияние на график и рамки
+      description: Сдвиг вех, исключаемые функции. Заполняет менеджер проекта
+  - type: dropdown
+    id: category
+    attributes:
+      label: Категория
+      description: Определяет, кто принимает решение (раздел 3.2)
+      options:
+        - Незначительное (до 4 ч, без изменения рамок)
+        - Значительное (больше 4 ч или несколько модулей)
+        - Изменение рамок (функциональность или сроки вех)
+  - type: textarea
+    id: decision
+    attributes:
+      label: Решение
+      description: Одобрено, отклонено или отложено; кем и когда

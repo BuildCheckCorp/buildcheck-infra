@@ -1,0 +1,27 @@
+# Creates (or updates) the issue labels used by the project protocols
+# ("Структура проекта", sections 3.2 and 3.4). Runs when this file changes or by hand.
+name: Labels
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/labels.yml"]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create labels
+        run: |
+          gh label create "change-request" --color 1D76DB --description "Запрос на изменение проекта (таблица 10)" --force
+          gh label create "bug" --color D73A4A --description "Дефект" --force
+          gh label create "критический" --color B60205 --description "Система или ключевой сценарий не работает" --force
+          gh label create "значительный" --color FBCA04 --description "Функция работает неверно, но есть обходной путь" --force
+          gh label create "незначительный" --color C5DEF5 --description "Косметическая ошибка" --force

@@ -1,0 +1,54 @@
+name: Дефект
+description: Ошибка в работе BuildCheck
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "После создания поставьте метку важности: «критический», «значительный» или «незначительный»."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Где
+      options:
+        - Веб-интерфейс
+        - Настольное приложение
+        - Серверная часть и API
+        - Парсеры и цены
+        - Проверка совместимости
+        - Развёртывание
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Важность
+      description: Уровни из раздела 3.4 «Структуры проекта»
+      options:
+        - Критический (система или ключевой сценарий не работает)
+        - Значительный (функция работает неверно, но есть обходной путь)
+        - Незначительный (косметическая ошибка)
+    validations:
+      required: true
