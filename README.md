@@ -26,6 +26,7 @@ backup.sh                 pg_dump with 7-day rotation, run daily by the backup s
 e2e/                      Playwright end-to-end tests
 docs/openapi.json         API contract exported from the backend (frontend types are generated from it)
 docs/screenshots/         screenshots of the UI
+docs/Руководство_администратора_BuildCheck.docx   administrator's guide to the admin panel «Управление» (Russian, Word)
 ```
 
 ## Quick start
