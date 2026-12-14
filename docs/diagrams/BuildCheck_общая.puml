@@ -1,0 +1,456 @@
+@startuml BuildCheck_общая
+!include style.iuml
+skinparam dpi 150
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam packageBackgroundColor #FFFFFF
+skinparam packageBorderColor #888888
+skinparam packageFontSize 13
+skinparam enumBackgroundColor #EEF4FA
+skinparam noteBackgroundColor #FFFBE6
+skinparam noteBorderColor #C8B560
+title Диаграмма классов BuildCheck
+
+package "Сервисы (app/services)" as SVC {
+  class UserService {
+    + get(user_id): User [0..1]
+    + get_by_email(email): User [0..1]
+    + register(email, password, consent, role): User
+    + authenticate(email, password): User
+    + issue_tokens(user): TokenPair
+    + refresh(refresh_token): (User, TokenPair)
+    + logout(refresh_token)
+    + delete_account(user, password)
+    + ensure_admin(email, password): User
+  }
+
+  class BuildService {
+    + resolve_items(items): list<(Component, qty)>
+    + evaluate(items): EvaluationOut
+    + get_owned(user, build_id): Build
+    + list_for_user(user): list<BuildSummary>
+    + to_out(build): BuildOut
+    + create(user, name, items): Build
+    + update(user, build_id, name, items): Build
+    + delete(user, build_id)
+    + set_item(user, build_id, component_id, qty): Build
+    + remove_item(user, build_id, component_id): Build
+    + replace_item(user, build_id, component_id, new_id): Build
+    + enable_share(user, build_id, regenerate): ShareOut
+    + disable_share(user, build_id)
+    + get_shared(share_token): SharedBuildOut
+  }
+
+  class RecommendationService {
+    + recommend(request, build): RecommendationOut
+  }
+
+  class CatalogService {
+    + to_out(component): ComponentOut
+    + list_categories(): list<CategoryOut>
+    + get(component_id): Component
+    + get_many(component_ids): dict<int, Component>
+    + search(category, q, brands, price, in_stock, specs)
+    + facets(category, ...)
+  }
+
+  class PriceService {
+    + visible_offers(component): list<Offer>
+    + best_offer(component): Offer [0..1]
+    + calculate(items): PricingOut
+  }
+
+  class CompatService {
+    + load_configs(): dict<str, RuleConfig>
+    + engine(): CompatEngine
+    + check(items): CompatOut
+  }
+
+  class AdminService {
+    + request_runs(store [0..1]): list<ParserRun>
+    + request_catalog_import(): ParserRun
+    + list_runs(store, status, page, page_size)
+    + get_run(run_id): ParserRun
+    + clear_search_journal(store [0..1]): int
+    + run_report(run_id): ParserRunReport
+    + store_statuses(): list<StoreStatus>
+    + list_rules(): list<RuleOut>
+    + update_rule(code, enabled, severity, params): RuleOut
+  }
+}
+
+package "Проверка совместимости (app/compat)" as CMP {
+  class CompatEngine {
+    - rules: list<BaseRule>
+    - configs: dict<str, RuleConfig>
+    --
+    + check(parts: list<Part>): CompatReport
+    + is_compatible_with(parts, candidate: Part): bool
+    + effective_params(rule: BaseRule): dict
+    + is_enabled(rule: BaseRule): bool
+  }
+
+  abstract class BaseRule {
+    + {static} code: str
+    + {static} description: str
+    + {static} default_severity: Severity
+    + {static} default_params: dict
+    --
+    + {abstract} check(ctx: BuildContext, params: dict): list<Finding>
+  }
+
+  class "CpuMotherboardSocketRule\nPsuWattageRule\nGpuCaseLengthRule\n… всего 25 правил (ALL_RULES)" as ConcreteRules
+
+  class RuleConfig {
+    - enabled: bool
+    - severity: Severity [0..1]
+    - params: dict
+  }
+
+  class BuildContext {
+    - parts: list<Part>
+    --
+    + all(category): list<Part>
+    + first(category): Part [0..1]
+    + has(category): bool
+    + params_of(code): dict
+  }
+
+  class Part {
+    - component_id: int
+    - category: str
+    - title: str
+    - specs: dict
+    - qty: int
+    --
+    + get(key, default): Any
+  }
+
+  class Finding {
+    - message: str
+    - component_ids: tuple<int>
+  }
+
+  class CompatReport {
+    - issues: list<Issue>
+    --
+    + errors: list<Issue> {readOnly}
+    + warnings: list<Issue> {readOnly}
+    + compatible: bool {readOnly}
+    + conflicting_component_ids(): set<int>
+    + severity_by_component(): dict<int, str>
+  }
+
+  class Issue {
+    - code: str
+    - severity: Severity
+    - message: str
+    - component_ids: tuple<int>
+  }
+}
+
+package "Модели данных (app/models)" as MDL {
+  class User {
+    - id: int
+    - email: str
+    - password_hash: str
+    - role: Role
+    - consent_at: datetime [0..1]
+    - created_at: datetime
+    --
+    + is_admin: bool {readOnly}
+  }
+
+  class RefreshToken {
+    - id: int
+    - jti: str
+    - expires_at: datetime
+    - revoked_at: datetime [0..1]
+    - created_at: datetime
+  }
+
+  class Build {
+    - id: int
+    - name: str
+    - share_token: str [0..1]
+    - created_at: datetime
+    - updated_at: datetime
+  }
+
+  class BuildItem {
+    - id: int
+    - qty: int {1..8}
+  }
+
+  class Category {
+    - code: str
+    - name: str
+    - sort_order: int
+  }
+
+  class Component {
+    - id: int
+    - brand: str
+    - model: str
+    - mpn: str
+    - mpn_normalized: str
+    - specs: JSONB
+    - is_demo: bool
+    - created_at: datetime
+    --
+    + title: str {readOnly}
+  }
+
+  class Offer {
+    - id: int
+    - store: Store
+    - price: Decimal
+    - in_stock: bool
+    - url: str
+    - is_demo: bool
+    - updated_at: datetime
+  }
+
+  class StoreSearch {
+    - store: Store
+    - searched_at: datetime
+    - found: bool
+  }
+
+  class CompatRule {
+    - id: int
+    - code: str
+    - description: str
+    - severity: Severity
+    - enabled: bool
+    - params: JSONB
+  }
+
+  class ParserRun {
+    - id: int
+    - store: Store
+    - trigger: RunTrigger
+    - status: RunStatus
+    - created_at: datetime
+    - started_at: datetime [0..1]
+    - finished_at: datetime [0..1]
+    - items_processed: int
+    - errors_count: int
+  }
+
+  class ParserError {
+    - id: int
+    - message: str
+    - url: str [0..1]
+    - created_at: datetime
+  }
+
+  enum Role {
+    user
+    admin
+  }
+
+  enum Store {
+    dns
+    citilink
+    regard
+  }
+
+  enum Severity {
+    error
+    warning
+  }
+
+  enum RunStatus {
+    queued
+    running
+    success
+    partial
+    failed
+  }
+
+  enum RunTrigger {
+    schedule
+    manual
+    import
+    catalog
+  }
+
+  note bottom of RunTrigger
+    Перечисления в коде — строковые
+    константы (ROLES, STORES, SEVERITIES,
+    RUN_STATUSES, RUN_TRIGGERS) и
+    CHECK-ограничения в БД, а не класс Enum.
+  end note
+}
+
+package "Получение данных из магазинов (parsers)" as PRS {
+  class ParserScheduler {
+    + enqueue_all(trigger): list<int>
+    + recover_interrupted(): int
+    + close_stale_runs(max_age): int
+    + process_queue(): int
+    + poll_queue(): int
+    + execute(db, run: ParserRun): ParserRun
+    + start()
+  }
+
+  abstract class BaseParser {
+    + {static} store: Store
+    + {static} title: str
+    + {static} needs_browser: bool
+    --
+    + {abstract} start_urls(): list<str>
+    + {abstract} parse(html, url): list<RawOffer>
+    + stale_components(): list<Component>
+    + search_urls(url_for): list<str>
+    + next_page_url(html, url): str [0..1]
+    + found_nothing(html, url): bool
+    + fetch(url): str
+    + normalize(raw: RawOffer): NormalizedOffer
+    + save(offer: NormalizedOffer): Offer
+    + run(run: ParserRun [0..1], trigger): ParserRun
+  }
+
+  class DnsParser {
+    + start_urls(): list<str>
+    + category_urls(): list<str>
+    + parse(html, url): list<RawOffer>
+    + normalize(raw): NormalizedOffer
+    + next_page_url(html, url): str [0..1]
+  }
+
+  class CitilinkParser {
+    + start_urls(): list<str>
+    + category_urls(): list<str>
+    + parse(html, url): list<RawOffer>
+    + found_nothing(html, url): bool
+    + next_page_url(html, url): str [0..1]
+  }
+
+  class RegardParser {
+    + start_urls(): list<str>
+    + parse(html, url): list<RawOffer>
+    + normalize(raw): NormalizedOffer
+    + found_nothing(html, url): bool
+    + empty_page_is_error(url): bool
+  }
+
+  class FeedImporter {
+    + start_urls(): list<str>
+    + parse(html, url): list<RawOffer>
+    + normalize(raw): NormalizedOffer
+    + import_file(content, filename): ParserRun
+  }
+
+  class CatalogCollector {
+    + run(categories): CollectReport
+  }
+
+  class Fetcher {
+    + get(url): FetchResult
+    + allowed_by_robots(url): bool
+    + slow_down(url, pause_seconds): float
+    + close()
+  }
+
+  class ObscuraServer {
+    + start(): str
+    + stop()
+  }
+
+  class SnapshotStore {
+    + record(...)
+    + get(sid): Snapshot [0..1]
+    + list(): list<Snapshot>
+    + delete(sid): bool
+    + clear(): int
+  }
+
+  class Normalizer {
+    + normalize(raw: RawOffer): NormalizedOffer
+    + find_component(...): int [0..1]
+  }
+
+  class RawOffer
+  class NormalizedOffer
+}
+
+' ===== Сервисы =====
+BuildService --> CompatService
+BuildService --> PriceService
+BuildService --> CatalogService
+RecommendationService --> CompatService
+RecommendationService --> CatalogService
+RecommendationService --> PriceService
+CatalogService --> PriceService
+UserService ..> User : управляет
+UserService ..> RefreshToken : выдаёт
+BuildService ..> Build : управляет
+CatalogService ..> Component : ищет
+CatalogService ..> Category
+PriceService ..> Offer : читает
+CompatService --> CompatEngine
+CompatService ..> Part : to_part()
+CompatService ..> CompatRule : читает
+AdminService ..> CompatRule : изменяет
+AdminService ..> BaseRule : проверяет params
+AdminService ..> ParserRun : ставит в очередь
+AdminService ..> StoreSearch : очищает журнал
+
+' ===== Модели =====
+User "1" *-- "0..*" Build : владеет
+User "1" *-- "0..*" RefreshToken
+Build "1" *-- "0..*" BuildItem : содержит
+BuildItem "0..*" --> "1" Component
+Category "1" -- "0..*" Component
+Component "1" *-- "0..*" Offer : цены в магазинах
+Component "1" *-- "0..*" StoreSearch
+ParserRun "1" *-- "0..*" ParserError : журнал ошибок
+User ..> Role
+Offer ..> Store
+StoreSearch ..> Store
+ParserRun ..> Store
+ParserRun ..> RunStatus
+ParserRun ..> RunTrigger
+CompatRule ..> Severity
+
+' ===== Совместимость =====
+CompatEngine o-- "1..*" BaseRule
+CompatEngine --> "0..*" RuleConfig
+CompatEngine ..> BuildContext : создаёт
+CompatEngine ..> CompatReport : создаёт
+BaseRule <|-- ConcreteRules
+BaseRule ..> Finding : возвращает
+BuildContext o-- "0..*" Part
+CompatReport *-- "0..*" Issue
+CompatRule ..> RuleConfig : загружается в
+Part ..> Component : строится из
+
+' ===== Парсеры =====
+BaseParser <|-- DnsParser
+BaseParser <|-- CitilinkParser
+BaseParser <|-- RegardParser
+BaseParser <|-- FeedImporter
+BaseParser --> "1" Fetcher
+BaseParser --> "1" Normalizer
+BaseParser --> "0..1" SnapshotStore
+Fetcher --> "0..1" ObscuraServer : запускает браузер
+BaseParser ..> RawOffer : разбирает
+Normalizer ..> NormalizedOffer : создаёт
+Normalizer ..> Component : сопоставляет
+BaseParser ..> Offer : сохраняет
+BaseParser ..> ParserRun : ведёт
+BaseParser ..> ParserError : записывает
+BaseParser ..> StoreSearch : отмечает
+ParserScheduler ..> ParserRun : выполняет очередь
+ParserScheduler ..> BaseParser : запускает
+ParserScheduler ..> CatalogCollector : импорт каталога
+CatalogCollector --> "1" Fetcher
+CatalogCollector ..> Component : добавляет
+
+' ===== Раскладка =====
+Finding -[hidden]down-> User
+Issue -[hidden]down-> CompatRule
+NormalizedOffer -[hidden]down-> ParserRun
+@enduml
