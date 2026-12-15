@@ -11,6 +11,17 @@ skinparam noteBackgroundColor #FFFBE6
 skinparam noteBorderColor #C8B560
 title Диаграмма классов BuildCheck
 
+package "API (app/api)" as API {
+  class Services {
+    + users: UserService
+    + prices: PriceService
+    + compat: CompatService
+    + catalog: CatalogService
+    + builds: BuildService
+    + recommendations: RecommendationService
+  }
+}
+
 package "Сервисы (app/services)" as SVC {
   class UserService {
     + get(user_id): User [0..1]
@@ -375,6 +386,14 @@ package "Получение данных из магазинов (parsers)" as P
   class RawOffer
   class NormalizedOffer
 }
+
+' ===== API: контейнер сервисов на один запрос (app/api/deps.py) =====
+Services *-- "1" UserService
+Services *-- "1" BuildService
+Services *-- "1" RecommendationService
+Services *-- "1" CatalogService
+Services *-- "1" PriceService
+Services *-- "1" CompatService
 
 ' ===== Сервисы =====
 BuildService --> CompatService
